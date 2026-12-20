@@ -1,12 +1,12 @@
 // Shared header/footer site-listing across pbefocus.com, quiz.pbefocus.com,
-// karaoke.pbefocus.com, and coach.pbefocus.com. Include with:
-//   <meta name="pbe-site" content="pbefocus|quiz|karaoke|coach">
+// karaoke.pbefocus.com, coach.pbefocus.com, and flashcards.pbefocus.com. Include with:
+//   <meta name="pbe-site" content="pbefocus|quiz|karaoke|coach|flashcards">
 //   <script src="https://pbefocus.com/site-nav.js" defer></script>
 // Each site's HTML keeps a static two-entry fallback (pbefocus.com + itself)
 // inside a `[data-pbe-site-nav]` (header) / `[data-pbe-site-footer-nav]`
 // (footer) marker -- this script replaces that with the full list of `live`
 // sites, always including the current site even if it isn't live yet (so
-// quiz/karaoke/coach stay visible while under dev testing, ahead of being added
+// quiz/karaoke/coach/flashcards stay visible while under dev testing, ahead of being added
 // to `live` here for everyone else once they actually go live).
 (function () {
   "use strict";
@@ -18,6 +18,7 @@
     { id: "quiz", homeLabel: "Quiz Builder", footerLabel: "Quiz Builder", url: "https://quiz.pbefocus.com", live: true },
     { id: "karaoke", homeLabel: "Karaoke", footerLabel: "Karaoke", url: "https://karaoke.pbefocus.com", live: false },
     { id: "coach", homeLabel: "Coach", footerLabel: "Coach", url: "https://coach.pbefocus.com", live: false },
+    { id: "flashcards", homeLabel: "Flash Cards", footerLabel: "Flash Cards", url: "https://flashcards.pbefocus.com", live: false },
     { id: "scores", homeLabel: "Score Keeper", footerLabel: "Score Keeper", url: "https://pbe-scores.wooleys.us", live: true },
   ];
 
