@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>PBEfocus.com shared team settings</title>
+<!--
+  The one place every PBEfocus.com site keeps its shared team and block settings.
+  Each site loads this page in a hidden iframe (see client.js). Because every site is on
+  pbefocus.com, browsers give this page the same storage whichever site embeds it, so a
+  change made on Quiz shows on Flash Cards, Score and the rest. Nothing leaves the device:
+  this page has no network calls of its own and answers only *.pbefocus.com pages.
+-->
+</head>
+<body>
+<script type="module">
+import { startHub } from "./hub-core.js";
+startHub({ win: window, storage: window.localStorage });
+</script>
+</body>
+</html>
