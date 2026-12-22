@@ -71,3 +71,40 @@ test("removing a season removes its blocks everywhere", async () => {
   assert.equal(a.state.seasons.length, 0);
   assert.equal(a.state.blocks.length, 0);
 });
+
+test("cloud sync: a change from the cloud reaches every site, and every site's change reaches the cloud", async () => {
+  const partition = hubPartition();
+  const score = site("https://score.pbefocus.com", partition);
+  const quiz = site("https://quiz.pbefocus.com", partition);
+  await Promise.all([score.ready, quiz.ready]);
+
+  // A second device's list, as Score's cloud folder would bring it
+  const other = new Y.Doc();
+  const otherSite = connectTeams({ document: null, storage: memoryStorage(), Y });
+  otherSite.update((s) => putBlock(putSeason(s, { id: "s1", name: "2026-2027" }), { id: "b1", seasonId: "s1", name: "Block 1", ranges: [{ book: "41-mark", chapter: 1 }] }));
+  score.applyUpdate(otherSite.encodeState());
+  await tick();
+  assert.equal(quiz.state.blocks[0]?.name, "Block 1");
+
+  // Quiz adds a team; Score's cloud copy hears it as a Yjs update
+  Y.applyUpdate(other, score.encodeState());
+  const heard = [];
+  const stop = score.onDocUpdate((update) => heard.push(update));
+  quiz.update((s) => putTeam(s, { id: "t1", seasonId: "s1", name: "Eagles", slots: [] }));
+  await tick();
+  assert.ok(heard.length > 0);
+  for (const update of heard) Y.applyUpdate(other, update);
+  const cloud = connectTeams({ document: null, storage: memoryStorage(), Y });
+  cloud.applyUpdate(Y.encodeStateAsUpdate(other));
+  assert.equal(cloud.state.teams[0]?.name, "Eagles");
+  assert.equal(cloud.state.blocks[0]?.name, "Block 1", "nothing lost on the way");
+  stop();
+  otherSite.close();
+  cloud.close();
+});
+
+test("cloud sync can't change a read-only page", () => {
+  const kid = connectTeams({ document: null, storage: memoryStorage(), readOnly: true, Y });
+  assert.throws(() => kid.applyUpdate(new Uint8Array([0, 0])));
+  kid.close();
+});
