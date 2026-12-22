@@ -55,6 +55,27 @@
       .events li { grid-template-columns: minmax(0, 1fr); }
       .where, .note, .src { grid-column: 1; }
     }
+    .area-pick { margin-top: 6px; }
+    .area-pick label { display: block; font-weight: 600; margin-top: 6px; }
+    .mapbox { position: relative; margin: 8px 0 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--wash); touch-action: manipulation; }
+    .mapbox svg { display: block; width: 100%; height: auto; }
+    .mapbox .land { fill: var(--surface); stroke: var(--line); stroke-width: 0.8; }
+    .mapbox .states { fill: none; stroke: var(--line); stroke-width: 0.6; }
+    .mapbox .borders { fill: none; stroke: var(--muted); stroke-width: 1.1; }
+    .dot { cursor: pointer; outline: none; }
+    .dot .hit { fill: transparent; }
+    .dot .pin { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+    .dot .count { fill: var(--on-accent); font: 700 10px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+    .dot.yours .ring { fill: none; stroke: var(--fg); stroke-width: 3; }
+    .dot:focus-visible .pin, .dot.open .pin { stroke: var(--fg); stroke-width: 3; }
+    .tip { position: absolute; z-index: 2; width: min(270px, calc(100% - 16px)); background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.18); padding: 8px 10px; font-size: 0.9rem; }
+    .tip h3 { font-size: 0.95rem; margin: 0 0 4px; }
+    .tip ul { list-style: none; margin: 0; padding: 0; }
+    .tip li { padding: 6px 0; border-top: 1px solid var(--line); }
+    .tip li:first-child { border-top: 0; }
+    .tip .close { position: absolute; top: 2px; right: 4px; border: 0; background: none; color: var(--muted); font-size: 1.3rem; line-height: 1; min-width: 36px; min-height: 36px; cursor: pointer; }
+    details.unmapped { margin-top: 8px; }
+    details.unmapped summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
     footer { margin-top: 16px; text-align: center; }
   </style>
 </head>
@@ -67,6 +88,10 @@
     <section class="mine" aria-labelledby="pick-label">
       <h2 id="pick-label"><label for="pick">Find your conference</label></h2>
       <select id="pick"><option value="">Choose your conference</option></select>
+      <div class="area-pick" id="area-box" hidden>
+        <label for="area">Your area</label>
+        <select id="area"><option value="">All areas</option></select>
+      </div>
       <div id="schedule" hidden>
         <h2>My schedule</h2>
         <ul class="events" id="my-events"></ul>
@@ -77,16 +102,18 @@
 
     <h2>Calendar</h2>
     <p class="muted">Every test we know of, by date.<span id="star-note" hidden> Tests on your schedule are marked &ldquo;Yours&rdquo;.</span></p>
-    <div id="calendar"></div>
+    <div id="calendar"><p>Loading&hellip;</p></div>
 
-    <h2>Division finals</h2>
-    <ul class="events" id="finals"><li>Loading&hellip;</li></ul>
-
-    <h2>Union level</h2>
-    <ul class="events" id="unions"></ul>
-
-    <h2>Area and conference level</h2>
-    <div id="conferences"></div>
+    <h2>Map</h2>
+    <p class="muted">Hover over a dot, or tap it, to see its tests. Dots mark the town; each place links to Google Maps.<span id="ring-note" hidden> Ringed dots are on your schedule.</span></p>
+    <div class="mapbox" id="mapbox">
+      <svg id="map" role="group" aria-label="Map of test places"><path class="land"/><path class="states"/><path class="borders"/><g id="dots"></g></svg>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+    <details class="unmapped" id="unmapped">
+      <summary id="unmapped-title">Tests without a place on the map</summary>
+      <ul class="events" id="unmapped-list"></ul>
+    </details>
 
     <h2>Not posted yet</h2>
     <p>These pages haven&rsquo;t posted this season&rsquo;s dates yet. They are checked every week.</p>
@@ -98,18 +125,26 @@
   <footer><a href="/privacy.html">Privacy policy</a> &middot; <a href="/terms.html">Terms</a> &middot; <a href="/">PBEfocus.com</a></footer>
 
   <script type="module">
-    // The chosen conference is kept in pbefocus.com's own storage, the same storage the shared team
-    // and block list uses, under its own key so it can never touch that list. Per device, like the
-    // list's current pick; other open tabs follow along.
+    import { project, onMap, WIDTH, HEIGHT } from "/shared/dates/projection.js";
+
+    // The chosen conference (and area, where it has several) is kept in pbefocus.com's own storage,
+    // the same storage the shared team and block list uses, under its own key so it can never touch
+    // that list. Per device; other open tabs follow along.
     const PICK_KEY = "pbe-dates:conference:v1";
     const LEVELS = { area: "Area", conference: "Conference", union: "Union", division: "Finals" };
     const ORDER = ["area", "conference", "union", "division"];
     const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const SVG = "http://www.w3.org/2000/svg";
 
     const el = (tag, cls, text) => {
       const e = document.createElement(tag);
       if (cls) e.className = cls;
       if (text != null) e.textContent = text;
+      return e;
+    };
+    const svgEl = (tag, attrs) => {
+      const e = document.createElementNS(SVG, tag);
+      for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
       return e;
     };
     const day = (iso) => {
@@ -125,7 +160,9 @@
     const host = (url) => {
       try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
     };
-    const mapUrl = (e) => (e.place && e.map !== false ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.mapQuery || e.place)}` : null);
+    const mapUrl = (p) => (p.place && p.map !== false ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.mapQuery || p.place)}` : null);
+    // Every place an event is held: its sites, or the event itself
+    const placesOf = (e) => e.sites || [{ place: e.place, placeNote: e.placeNote, mapQuery: e.mapQuery, map: e.map, lat: e.lat, lng: e.lng }];
 
     function link(text, href) {
       const a = el("a", null, text);
@@ -138,7 +175,25 @@
       p.append(link(host(url), url));
       return p;
     }
-    function eventItem(e, { showLevel = false, yours = false } = {}) {
+    function whereLines(e, sites) {
+      const out = [];
+      for (const site of sites) {
+        const where = el("span", "where");
+        if (site.label) where.append(el("span", "site", `${site.label}: `));
+        if (site.place) {
+          const map = mapUrl(site);
+          where.append(map ? link(site.place, map) : site.place);
+          out.push(where);
+          if (site.placeNote) out.push(el("span", "note", site.placeNote));
+        } else {
+          where.append(el("span", "tbd", site.placeNote || "Place not listed yet"));
+          out.push(where);
+        }
+      }
+      if (e.note) out.push(el("span", "note", e.note));
+      return out;
+    }
+    function eventItem(e, { showLevel = false, yours = false, sites = null } = {}) {
       const li = el("li");
       li.append(el("span", e.endDate ? "when" : "when one-day", when(e)));
       const who = el("span", "who");
@@ -147,20 +202,7 @@
       if (e.label) who.append(el("span", "muted", ` \u00b7 ${e.label}`));
       if (yours) who.append(el("span", "yours", "Yours"));
       li.append(who);
-      // An area test can be held at several sites at once, each with its own place
-      for (const site of e.sites || [{ place: e.place, placeNote: e.placeNote, mapQuery: e.mapQuery, map: e.map }]) {
-        const where = el("span", "where");
-        if (site.label) where.append(el("span", "site", `${site.label}: `));
-        if (site.place) {
-          const map = mapUrl(site);
-          where.append(map ? link(site.place, map) : site.place);
-          li.append(where);
-          if (site.placeNote) li.append(el("span", "note", site.placeNote));
-        } else {
-          where.append(el("span", "tbd", site.placeNote || "Place not listed yet"));
-          li.append(where);
-        }
-      }
+      li.append(...whereLines(e, sites || placesOf(e)));
       li.append(sourceLine(e.source));
       return li;
     }
@@ -179,68 +221,98 @@
     function readPick() {
       try {
         const saved = JSON.parse(localStorage.getItem(PICK_KEY));
-        return typeof saved?.conference === "string" ? saved.conference : "";
+        return { conference: typeof saved?.conference === "string" ? saved.conference : "", area: typeof saved?.area === "string" ? saved.area : "" };
       } catch {
-        return "";
+        return { conference: "", area: "" };
       }
     }
-    function savePick(conference) {
+    function savePick(conference, area) {
       try {
-        localStorage.setItem(PICK_KEY, JSON.stringify({ conference, updatedAt: Date.now() }));
-        return true;
+        localStorage.setItem(PICK_KEY, JSON.stringify({ conference, area, updatedAt: Date.now() }));
       } catch {
-        return false;
+        // This browser won't keep it; the page still works
       }
     }
 
     async function load() {
-      const res = await fetch("/data/competitions.json", { cache: "no-cache" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json();
+      const [data, map] = await Promise.all(
+        ["/data/competitions.json", "/data/map-north-america.json"].map(async (url) => {
+          const res = await fetch(url, { cache: "no-cache" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+      );
+      return { data, map };
     }
 
-    function render(data) {
+    function render({ data, map }) {
       const checked = fmt(data.checked, { month: "long", day: "numeric", year: "numeric" });
       document.getElementById("season").textContent = `${data.season} season (${data.books}) \u00b7 Checked ${checked}`;
       if (data.about) document.getElementById("about").textContent = data.about;
 
-      const events = data.events || [];
+      const events = (data.events || []).map((e, i) => ({ ...e, id: i }));
       const conferences = data.conferences || [];
       const unionOf = new Map(conferences.map((c) => [c.name, c.union]));
       const pick = document.getElementById("pick");
+      const areaPick = document.getElementById("area");
 
-      // Which events are on the picked conference's schedule
-      function scheduleOf(name) {
-        if (!name) return [];
-        const union = unionOf.get(name);
-        return events.filter(
-          (e) =>
-            ((e.level === "area" || e.level === "conference") && e.host === name) ||
-            (e.level === "union" && e.host === union) ||
-            (e.level === "division" && (e.division || "NAD") === "NAD")
-        );
+      // The areas a conference holds its area test in: each site of a multi-site area test, or each
+      // separately dated area test (such as Eastern Kansas and Eastern Nebraska)
+      function areasOf(name) {
+        const out = [];
+        for (const e of events.filter((e) => e.level === "area" && e.host === name)) {
+          // Keys use the date and name, not the list position, so a saved pick survives data updates
+          if (e.sites) e.sites.forEach((s, i) => out.push({ key: `${e.date}|${s.label || i}`, label: s.label || `Site ${i + 1}`, event: e.id, site: i }));
+          else out.push({ key: `${e.date}|${e.label || ""}`, label: e.label || "Area test", event: e.id, site: null });
+        }
+        return out.length > 1 ? out : [];
       }
 
-      // Picker: every conference, grouped by union, whether or not it has posted dates
+      // What is on the picked schedule: event id -> the sites that are yours (null for all)
+      function scheduleOf(name, areaKey) {
+        const mine = new Map();
+        if (!name) return mine;
+        const union = unionOf.get(name);
+        const area = areasOf(name).find((a) => a.key === areaKey);
+        for (const e of events) {
+          if (e.level === "union" && e.host === union) mine.set(e.id, null);
+          else if (e.level === "division" && (e.division || "NAD") === "NAD") mine.set(e.id, null);
+          else if (e.level === "conference" && e.host === name) mine.set(e.id, null);
+          else if (e.level === "area" && e.host === name) {
+            if (!area) mine.set(e.id, null);
+            else if (area.event === e.id) mine.set(e.id, area.site == null ? null : [area.site]);
+          }
+        }
+        return mine;
+      }
+      const isYours = (mine, e, siteIndex = null) => mine.has(e.id) && (siteIndex == null || mine.get(e.id) == null || mine.get(e.id).includes(siteIndex));
+
+      // Pickers: every conference, grouped by union, whether or not it has posted dates
       const unions = [...new Set(conferences.map((c) => c.union))].sort();
       for (const union of unions) {
         const group = document.createElement("optgroup");
         group.label = union;
-        for (const c of conferences.filter((c) => c.union === union).sort((a, b) => a.name.localeCompare(b.name))) {
-          group.append(new Option(c.name, c.name));
-        }
+        for (const c of conferences.filter((c) => c.union === union).sort((a, b) => a.name.localeCompare(b.name))) group.append(new Option(c.name, c.name));
         pick.append(group);
+      }
+      function fillAreas(selected) {
+        const areas = areasOf(pick.value);
+        areaPick.textContent = "";
+        areaPick.append(new Option("All areas", ""));
+        areas.forEach((a) => areaPick.append(new Option(a.label, a.key)));
+        areaPick.value = areas.some((a) => a.key === selected) ? selected : "";
+        document.getElementById("area-box").hidden = !areas.length;
       }
 
       // My schedule: one line per level, in order, saying so when a level has no date yet
-      function drawSchedule() {
+      function drawSchedule(mine) {
         const name = pick.value;
         const list = document.getElementById("my-events");
         list.textContent = "";
         document.getElementById("schedule").hidden = !name;
         document.getElementById("star-note").hidden = !name;
+        document.getElementById("ring-note").hidden = !name;
         if (!name) return;
-        const mine = scheduleOf(name);
         const pending = (data.notPostedYet || []).find((p) => p.host === name);
         const missing = {
           area: `${name} hasn\u2019t posted its area date yet.`,
@@ -249,15 +321,17 @@
           division: "The finals date hasn\u2019t been posted yet.",
         };
         for (const level of ORDER) {
-          const found = mine.filter((e) => e.level === level).sort(byDate);
-          if (found.length) found.forEach((e) => list.append(eventItem(e, { showLevel: true })));
-          else list.append(missingItem(level, missing[level], level === "area" || level === "conference" ? pending?.source : null));
+          const found = events.filter((e) => e.level === level && mine.has(e.id)).sort(byDate);
+          if (!found.length) list.append(missingItem(level, missing[level], level === "area" || level === "conference" ? pending?.source : null));
+          for (const e of found) {
+            const sites = mine.get(e.id) ? mine.get(e.id).map((i) => e.sites[i]) : null;
+            list.append(eventItem(e, { showLevel: true, sites }));
+          }
         }
       }
 
       // Calendar, as an agenda: every test by date, grouped by month, yours marked
-      function drawCalendar() {
-        const mine = new Set(scheduleOf(pick.value));
+      function drawCalendar(mine) {
         const byDay = new Map();
         for (const e of events) {
           if (!byDay.has(e.date)) byDay.set(e.date, []);
@@ -276,36 +350,150 @@
             cal.append(box);
           }
           const list = byDay.get(iso).sort((a, b) => ORDER.indexOf(b.level) - ORDER.indexOf(a.level) || a.host.localeCompare(b.host));
-          const dayBox = el("div", `agenda-day${list.some((e) => mine.has(e)) ? " yours-day" : ""}`);
+          const dayBox = el("div", `agenda-day${list.some((e) => mine.has(e.id)) ? " yours-day" : ""}`);
           dayBox.append(el("h4", null, fmt(iso, { weekday: "long", month: "long", day: "numeric" })));
           const ul = el("ul", "events");
-          list.forEach((e) => ul.append(eventItem(e, { showLevel: true, yours: mine.has(e) })));
+          list.forEach((e) => ul.append(eventItem(e, { showLevel: true, yours: mine.has(e.id) })));
           dayBox.append(ul);
           box.append(dayBox);
         }
       }
 
-      const finals = document.getElementById("finals");
-      finals.textContent = "";
-      events.filter((e) => e.level === "division").sort(byDate).forEach((e) => finals.append(eventItem(e)));
-      const unionList = document.getElementById("unions");
-      events.filter((e) => e.level === "union").sort(byDate).forEach((e) => unionList.append(eventItem(e)));
+      // Map: one dot per town, drawn on our own map of North America (no map service)
+      const svg = document.getElementById("map");
+      svg.setAttribute("viewBox", `0 0 ${WIDTH} ${HEIGHT}`);
+      svg.querySelector(".land").setAttribute("d", map.land);
+      svg.querySelector(".states").setAttribute("d", map.states);
+      svg.querySelector(".borders").setAttribute("d", map.borders);
+      const tip = document.getElementById("tip");
+      const mapbox = document.getElementById("mapbox");
+      let pinned = null;
 
-      const confs = new Map();
-      for (const e of events.filter((e) => e.level === "area" || e.level === "conference")) {
-        if (!confs.has(e.host)) confs.set(e.host, []);
-        confs.get(e.host).push(e);
+      function hideTip() {
+        tip.hidden = true;
+        if (pinned) pinned.classList.remove("open");
+        pinned = null;
       }
-      const box = document.getElementById("conferences");
-      for (const name of [...confs.keys()].sort()) {
-        const card = el("section", "conference");
-        card.append(el("h3", null, name));
-        card.append(el("p", "union", unionOf.get(name) || ""));
-        const list = el("ul", "events");
-        confs.get(name).sort(byDate).forEach((e) => list.append(eventItem(e, { showLevel: true })));
-        card.append(list);
-        box.append(card);
+      function showTip(dot, group, x, y, pin) {
+        if (pinned && pinned !== dot) pinned.classList.remove("open");
+        pinned = pin ? dot : null;
+        dot.classList.toggle("open", pin);
+        tip.textContent = "";
+        if (pin) {
+          const close = el("button", "close", "\u00d7");
+          close.type = "button";
+          close.setAttribute("aria-label", "Close");
+          close.addEventListener("click", () => {
+            hideTip();
+            dot.focus();
+          });
+          tip.append(close);
+        }
+        tip.append(el("h3", null, group.town));
+        const ul = el("ul");
+        for (const { e, site } of group.items) {
+          const li = el("li");
+          const top = el("div");
+          top.append(el("strong", null, when(e)));
+          if (isYours(currentMine, e, site.index)) top.append(el("span", "yours", "Yours"));
+          li.append(top);
+          const who = el("div");
+          who.append(el("span", "level", LEVELS[e.level] || e.level), e.host + (e.label ? ` \u00b7 ${e.label}` : "") + (site.label ? ` \u00b7 ${site.label}` : ""));
+          li.append(who);
+          const where = el("div");
+          const url = mapUrl(site);
+          where.append(url ? link(site.place, url) : site.place);
+          li.append(where);
+          ul.append(li);
+        }
+        tip.append(ul);
+        tip.hidden = false;
+        // Place it beside the dot, kept inside the map
+        const scale = mapbox.clientWidth / WIDTH;
+        const px = x * scale;
+        const py = y * scale;
+        const w = tip.offsetWidth;
+        const h = tip.offsetHeight;
+        let left = px + 14;
+        if (left + w > mapbox.clientWidth - 8) left = px - w - 14;
+        left = Math.max(8, Math.min(left, mapbox.clientWidth - w - 8));
+        let top = py - h / 2;
+        top = Math.max(8, Math.min(top, mapbox.clientHeight - h - 8));
+        if (h > mapbox.clientHeight - 16) top = 8;
+        tip.style.left = `${left}px`;
+        tip.style.top = `${top}px`;
       }
+
+      function drawMap(mine) {
+        const dots = document.getElementById("dots");
+        dots.textContent = "";
+        hideTip();
+        const groups = new Map();
+        const unmapped = new Map(); // event id -> the event and its sites that have no spot on the map
+        for (const e of [...events].sort(byDate)) {
+          placesOf(e).forEach((site, index) => {
+            const s = { ...site, index: e.sites ? index : null };
+            if (s.place && s.lat != null && s.lng != null && onMap(s.lng, s.lat)) {
+              // Places too close to tell apart at this size share one dot
+              const [px, py] = project(s.lng, s.lat);
+              let group = [...groups.values()].find((g) => Math.hypot(g.x - px, g.y - py) < 12);
+              if (!group) {
+                group = { x: px, y: py, items: [] };
+                groups.set(`${s.lat},${s.lng}`, group);
+              }
+              group.items.push({ e, site: s });
+            } else {
+              if (!unmapped.has(e.id)) unmapped.set(e.id, { e, sites: [] });
+              unmapped.get(e.id).sites.push(site);
+            }
+          });
+        }
+        for (const group of groups.values()) {
+          const places = [...new Set(group.items.map((i) => i.site.place))];
+          group.town = places.length === 1 ? places[0] : `${group.items.length} tests here`;
+          const { x, y } = group;
+          const yours = group.items.some(({ e, site }) => isYours(mine, e, site.index));
+          const n = group.items.length;
+          const dot = svgEl("g", { class: `dot${yours ? " yours" : ""}`, tabindex: "0", role: "button" });
+          dot.setAttribute("aria-label", `${group.items[0].site.place}: ${n} test${n > 1 ? "s" : ""}${yours ? ", on your schedule" : ""}`);
+          dot.append(svgEl("circle", { class: "hit", cx: x, cy: y, r: 18 }));
+          if (yours) dot.append(svgEl("circle", { class: "ring", cx: x, cy: y, r: 13 }));
+          dot.append(svgEl("circle", { class: "pin", cx: x, cy: y, r: n > 1 ? 9 : 7 }));
+          if (n > 1) {
+            const t = svgEl("text", { class: "count", x, y });
+            t.textContent = String(n);
+            dot.append(t);
+          }
+          dot.addEventListener("pointerenter", (ev) => {
+            if (ev.pointerType === "mouse" && !pinned) showTip(dot, group, x, y, false);
+          });
+          dot.addEventListener("pointerleave", (ev) => {
+            if (ev.pointerType === "mouse" && !pinned) hideTip();
+          });
+          dot.addEventListener("click", () => {
+            if (pinned === dot) hideTip();
+            else showTip(dot, group, x, y, true);
+          });
+          dot.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter" || ev.key === " ") {
+              ev.preventDefault();
+              if (pinned === dot) hideTip();
+              else showTip(dot, group, x, y, true);
+            }
+          });
+          dots.append(dot);
+        }
+        const list = document.getElementById("unmapped-list");
+        list.textContent = "";
+        for (const { e, sites } of unmapped.values()) list.append(eventItem(e, { showLevel: true, yours: mine.has(e.id), sites: e.sites ? sites : null }));
+        document.getElementById("unmapped-title").textContent = `Tests with no place on the map yet (${unmapped.size})`;
+      }
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape" && !tip.hidden) hideTip();
+      });
+      document.addEventListener("click", (ev) => {
+        if (pinned && !tip.contains(ev.target) && !ev.target.closest?.(".dot")) hideTip();
+      });
 
       const pendingList = document.getElementById("pending");
       for (const p of (data.notPostedYet || []).slice().sort((a, b) => a.host.localeCompare(b.host))) {
@@ -317,31 +505,41 @@
         pendingList.append(li);
       }
 
+      let currentMine = new Map();
+      function redraw() {
+        currentMine = scheduleOf(pick.value, areaPick.value);
+        drawSchedule(currentMine);
+        drawCalendar(currentMine);
+        drawMap(currentMine);
+      }
       const saved = readPick();
-      if (unionOf.has(saved)) pick.value = saved;
+      if (unionOf.has(saved.conference)) pick.value = saved.conference;
+      fillAreas(saved.area);
       pick.addEventListener("change", () => {
-        savePick(pick.value);
-        drawSchedule();
-        drawCalendar();
+        fillAreas("");
+        savePick(pick.value, areaPick.value);
+        redraw();
       });
-      // Another open tab picked a different conference
+      areaPick.addEventListener("change", () => {
+        savePick(pick.value, areaPick.value);
+        redraw();
+      });
+      // Another open tab picked something else
       addEventListener("storage", (event) => {
         if (event.key !== PICK_KEY) return;
         const next = readPick();
-        if (next !== pick.value && (next === "" || unionOf.has(next))) {
-          pick.value = next;
-          drawSchedule();
-          drawCalendar();
-        }
+        if (next.conference !== "" && !unionOf.has(next.conference)) return;
+        pick.value = next.conference;
+        fillAreas(next.area);
+        redraw();
       });
-      drawSchedule();
-      drawCalendar();
+      redraw();
     }
 
     load().then(render).catch(() => {
-      const finals = document.getElementById("finals");
-      finals.textContent = "";
-      finals.append(el("li", null, "The dates could not be loaded. Please try again later."));
+      const cal = document.getElementById("calendar");
+      cal.textContent = "";
+      cal.append(el("p", null, "The dates could not be loaded. Please try again later."));
     });
   </script>
 </body>

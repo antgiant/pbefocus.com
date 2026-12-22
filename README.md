@@ -24,7 +24,11 @@ read from `data/competitions.json`. Each entry links to the conference, union or
 from, and each place links to Google Maps (`mapQuery` overrides the search; `map: false` turns it off).
 The "Find your conference" picker lists every NAD conference (the `conferences` list), with or without
 posted dates, and shows that conference's own schedule. The pick is kept in pbefocus.com's storage under
-`pbe-dates:conference:v1`, apart from the shared team list's keys. A calendar shows every test by date. The **Check PBE competition dates** workflow runs every Monday (or by hand from the Actions tab):
+`pbe-dates:conference:v1`, apart from the shared team list's keys. An agenda lists every test by date, and a map shows where they are: dots are placed from each
+entry's `lat`/`lng` (the town is enough) with `shared/dates/projection.js`, on a map of North America
+in `data/map-north-america.json` that `scripts/build-dates-map.mjs` built from us-atlas and world-atlas
+(Natural Earth). The map loads nothing from other sites. Conferences with several area sites get a
+second picker for the area. The **Check PBE competition dates** workflow runs every Monday (or by hand from the Actions tab):
 `scripts/check-competition-sources.mjs` reads every source page, keeps the lines that look like dates,
 and compares them with last week's (`data/competition-sources-state.json`). It also follows calendar
 PDFs and calendar pictures the page links to (read with `pdftotext`, or OCR with `tesseract` for

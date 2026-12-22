@@ -124,3 +124,32 @@ test("the data file is well formed and every source is watched", () => {
   const sources = sourcesFrom(data);
   for (const e of [...data.events, ...data.notPostedYet]) assert.ok(sources.includes(e.source));
 });
+
+test("the map projection puts North American places on the map and leaves others off", async () => {
+  const { project, onMap, WIDTH, HEIGHT } = await import("../shared/dates/projection.js");
+  assert.ok(onMap(-86.5867, 34.7262), "Huntsville, AL");
+  assert.ok(onMap(-122.196, 47.664), "Kirkland, WA");
+  assert.ok(onMap(-80.0534, 26.7153), "West Palm Beach, FL");
+  assert.ok(!onMap(-1.7197, 52.4539), "Birmingham, England");
+  const [wx] = project(-122.196, 47.664);
+  const [ex] = project(-76.9958, 39.0697);
+  assert.ok(wx < ex, "west is left of east");
+  const [, ny] = project(-94.37, 44.89);
+  const [, sy] = project(-80.19, 25.76);
+  assert.ok(ny < sy, "north is above south");
+  const map = JSON.parse(readFileSync(new URL("../data/map-north-america.json", import.meta.url), "utf8"));
+  assert.equal(map.width, WIDTH);
+  assert.equal(map.height, HEIGHT);
+  for (const part of ["land", "borders", "states"]) assert.match(map[part], /^M[\d.,LMZ-]+$/);
+});
+
+test("every event that has a place on the map has its coordinates with it", () => {
+  const data = JSON.parse(readFileSync(new URL("../data/competitions.json", import.meta.url), "utf8"));
+  for (const e of data.events) {
+    for (const s of e.sites || [e]) {
+      if (s.lat == null && s.lng == null) continue;
+      assert.ok(s.place, `${e.host} has a place where it has coordinates`);
+      assert.ok(Math.abs(s.lat) <= 90 && Math.abs(s.lng) <= 180, `${e.host} coordinates`);
+    }
+  }
+});
