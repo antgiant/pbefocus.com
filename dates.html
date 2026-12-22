@@ -68,6 +68,7 @@
     .hatch-bg { fill: var(--accent); opacity: 0.12; }
     .hatch-stripe { fill: var(--accent); opacity: 0.45; }
     .region { fill: url(#hatch); stroke: var(--accent); stroke-width: 1.5; cursor: pointer; outline: none; }
+    .region.union-only { fill: transparent; stroke-dasharray: 6 4; }
     .region.yours { stroke: var(--fg); stroke-width: 3; }
     .region:hover, .region:focus-visible, .region.open { stroke: var(--fg); stroke-width: 4; }
     .tip .sub { color: var(--muted); font-size: 0.85rem; margin: -2px 0 4px; }
@@ -117,7 +118,7 @@
     </section>
 
     <h2>Map</h2>
-    <p class="muted">Hover over a dot, or tap it, to see its tests and jump to the next levels they lead to. Dots mark the town; each place links to Google Maps. Striped states and provinces have tests whose exact place isn't posted yet.<span id="ring-note" hidden> Ringed dots are on your schedule.</span></p>
+    <p class="muted">Striped states and provinces (<span id="cover-count"></span>) have 2027 dates from at least one of their conferences. Plain ones have none yet, and a dashed outline means only the union has posted. Tap a state to see which conferences have posted. Dots mark the test towns: hover over or tap one for its tests, the levels they lead to, and Google Maps links.<span id="ring-note" hidden> Ringed dots and thick outlines are yours.</span></p>
     <div class="mapbox" id="mapbox">
       <svg id="map" role="group" aria-label="Map of test places"><defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatch-bg" width="7" height="7"/><rect class="hatch-stripe" width="3" height="7"/></pattern><clipPath id="land-clip"><path class="land-clip"/></clipPath></defs><path class="land"/><g id="regions" clip-path="url(#land-clip)"></g><path class="states"/><path class="borders"/><g id="dots"></g></svg>
       <div class="tip" id="tip" hidden></div>
@@ -476,7 +477,11 @@
           tip.append(close);
         }
         tip.append(el("h3", null, group.town));
-        if (group.region) tip.append(el("p", "sub", "Tests here whose exact place isn't posted yet"));
+        if (group.region) {
+          if (group.posted.length) tip.append(el("p", "sub", `2027 dates posted: ${group.posted.join(", ")}`));
+          if (group.waiting.length) tip.append(el("p", "sub", `Not posted yet: ${group.waiting.join(", ")}`));
+          tip.append(el("p", "sub", group.items.length ? "Tests here with no exact place yet:" : "Tests with a place are the dots."));
+        }
         const ul = el("ul");
         for (const { e, site, known } of group.items) {
           const li = el("li");
@@ -588,26 +593,33 @@
             spots.get(e.id).push({ dot, group, site });
           }
         }
-        // Tests with no exact place: stripe their state, or their conference's or union's area
+        // Every state and province: striped when at least one of its conferences has posted an area or
+        // conference date (placed or not), dashed when only its union has, left plain when nothing is posted.
+        // A test with no exact place is listed in its state, or across its conference's or union's area.
         const regionsBox = document.getElementById("regions");
         regionsBox.textContent = "";
+        const posting = new Set(events.filter((e) => e.level === "area" || e.level === "conference").map((e) => e.host));
         const regionGroups = new Map();
+        for (const [code, shape] of Object.entries(regionShapes)) {
+          const here = conferences.filter((c) => (c.territory || []).includes(code)).map((c) => c.name).sort();
+          regionGroups.set(code, { region: true, code, town: shape.name, x: shape.x, y: shape.y, items: [], posted: here.filter((n) => posting.has(n)), waiting: here.filter((n) => !posting.has(n)) });
+        }
         for (const { e, sites } of unmapped.values()) {
           sites.forEach((site) => {
             const s = { ...site, index: e.sites ? e.sites.indexOf(site) : null };
             const { codes, known } = regionsOf(e, s);
-            for (const code of codes) {
-              if (!regionGroups.has(code)) regionGroups.set(code, { region: true, code, town: regionShapes[code].name, x: regionShapes[code].x, y: regionShapes[code].y, items: [] });
-              regionGroups.get(code).items.push({ e, site: s, known });
-            }
+            for (const code of codes) regionGroups.get(code).items.push({ e, site: s, known });
           });
         }
+        const myStates = territoryOfConference.get(pick.value) || [];
         for (const group of regionGroups.values()) {
+          const covered = group.posted.length > 0;
+          if (!covered && !group.items.length) continue;
           group.items.sort((a, b) => byDate(a.e, b.e));
-          const yours = group.items.some(({ e, site }) => isYours(mine, e, site.index));
-          const n = group.items.length;
-          const shape = svgEl("path", { class: `region${yours ? " yours" : ""}`, d: regionShapes[group.code].d, tabindex: "0", role: "button" });
-          shape.setAttribute("aria-label", `${group.town}: ${n} test${n > 1 ? "s" : ""} with no exact place yet${yours ? ", on your schedule" : ""}`);
+          const yours = myStates.includes(group.code) || group.items.some(({ e, site }) => isYours(mine, e, site.index));
+          const shape = svgEl("path", { class: `region ${covered ? "covered" : "union-only"}${yours ? " yours" : ""}`, d: regionShapes[group.code].d, tabindex: "0", role: "button" });
+          const total = group.posted.length + group.waiting.length;
+          shape.setAttribute("aria-label", `${group.town}: ${covered ? `dates posted by ${group.posted.length} of ${total} conferences` : "only a union date posted"}${yours ? ", your area" : ""}`);
           wire(shape, group);
           regionsBox.append(shape);
           for (const { e, site } of group.items) {
@@ -615,6 +627,7 @@
             spots.get(e.id).push({ dot: shape, group, site, region: true });
           }
         }
+        document.getElementById("cover-count").textContent = `${[...regionGroups.values()].filter((g) => g.posted.length).length} of ${regionGroups.size}`;
 
         const list = document.getElementById("unmapped-list");
         list.textContent = "";

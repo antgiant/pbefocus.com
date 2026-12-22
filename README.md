@@ -27,7 +27,7 @@ posted dates, and shows that conference's own schedule. The pick is kept in pbef
 `pbe-dates:conference:v1`, apart from the shared team list's keys. A map shows where the tests are, and each test there links to the higher levels it leads to; an agenda under it lists every test by date. Map dots are placed from each
 entry's `lat`/`lng` (the town is enough) with `shared/dates/projection.js`, on a map of North America
 in `data/map-north-america.json` that `scripts/build-dates-map.mjs` built from us-atlas and world-atlas
-(Natural Earth). A test with no exact place yet stripes its state (an event's or site's `state`), or else the states and provinces of its conference (each conference's `territory`, whole states only) or union. The map loads nothing from other sites. Conferences with several area sites get a
+(Natural Earth). States and provinces are striped when at least one of their conferences (each conference's `territory`, whole states only) has posted an area or conference date, and outlined with dashes when only their union has. Tapping one shows which of its conferences have posted, and any tests there with no exact place yet (placed by an event's or site's `state`, or else across its conference's or union's states). The map loads nothing from other sites. Conferences with several area sites get a
 second picker for the area. The **Check PBE competition dates** workflow runs every Monday (or by hand from the Actions tab):
 `scripts/check-competition-sources.mjs` reads every source page, keeps the lines that look like dates,
 and compares them with last week's (`data/competition-sources-state.json`). It also follows calendar
