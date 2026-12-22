@@ -308,8 +308,17 @@ async function linesOf(kind, bytes) {
   return dateLines(htmlToLines(bytes.toString("utf8")));
 }
 
+/** Whether lines from a linked file say anything about dates: a month and day, a numeric date, or a
+ *  month heading (calendar pictures and PDFs often give only day numbers under one). Forms and
+ *  handbooks that only mention PBE have none, so they are left out of the report. */
+export const hasDates = (lines) => lines.some((l) => MONTH_DAY.test(l) || NUMERIC_DATE.test(l) || MONTH_HEADING.test(l.replace(/^\[[^\]]*\]\s*/, "")));
+
+/** The lines a linked file gave last time (they carry its [kind name] tag), so a file that fails to
+ *  download this once is reported as unreadable rather than as all its lines being gone. */
+export const linkedLinesFrom = (previous, name) => (previous?.lines || []).filter((l) => l.startsWith("[") && l.slice(0, l.indexOf("]")).endsWith(` ${name}`));
+
 /** Everything one source holds: its own date lines, plus those of the PDFs and calendars it points to. */
-async function collect(url) {
+async function collect(url, previous) {
   const got = await download(url);
   if (got.error) return got;
   const notes = [];
@@ -324,13 +333,16 @@ async function collect(url) {
       const more = await download(linked.url);
       if (more.error) {
         notes.push(`${linked.url}: ${more.error}`);
+        lines.push(...linkedLinesFrom(previous, shortUrl(linked.url)));
         continue;
       }
       try {
         const tag = `[${more.kind} ${shortUrl(linked.url)}]`;
-        lines.push(...(await linesOf(more.kind, more.bytes)).map((l) => `${tag} ${l}`));
+        const found = await linesOf(more.kind, more.bytes);
+        if (hasDates(found)) lines.push(...found.map((l) => `${tag} ${l}`));
       } catch (err) {
         notes.push(`${linked.url}: could not read the ${more.kind} (${err.message || err})`);
+        lines.push(...linkedLinesFrom(previous, shortUrl(linked.url)));
       }
     }
   }
@@ -355,7 +367,7 @@ async function main() {
   // Keep what the state file knows about sources not checked this time
   const pages = fromPc ? { ...(state.pages || {}) } : {};
   for (const url of urls) {
-    const r = compare(url, state.pages?.[url], await collect(url), today);
+    const r = compare(url, state.pages?.[url], await collect(url, state.pages?.[url]), today);
     pages[url] = r.entry;
     results.push(r);
     console.log(`${r.kind.padEnd(7)} ${url}${r.error ? `  (${r.error})` : ""}`);

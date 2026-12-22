@@ -14,6 +14,8 @@ import {
   compare,
   report,
   failingSources,
+  hasDates,
+  linkedLinesFrom,
 } from "../scripts/check-competition-sources.mjs";
 
 const page = `<html><head><style>p{}</style><script>var d="Jan 1";</script></head><body>
@@ -126,6 +128,15 @@ test("every conference names the states or provinces it covers, and the map has 
   }
   for (const e of data.events) for (const s of [e, ...(e.sites || [])]) if (s.state) assert.ok(map.regions[s.state], `${e.host}: no map shape for ${s.state}`);
   for (const r of Object.values(map.regions)) assert.ok(r.name && r.d && r.x >= 0 && r.y >= 0, r.name);
+});
+
+test("linked files only count when they hold dates, and a failed download keeps last week's lines", () => {
+  assert.equal(hasDates(["Pathfinder Bible Experience", "Statement of Integrity", "Date:______"]), false);
+  assert.equal(hasDates(["JANUARY 2027", "30 PBE Area Level"]), true);
+  assert.equal(hasDates(["PBE area test Feb. 6"]), true);
+  const previous = { lines: ["Feb 6 area", "[pdf a.org/cal.pdf] JANUARY 2027", "[pdf a.org/cal.pdf] 30 PBE", "[image b.org/x.png] March 2027"] };
+  assert.deepEqual(linkedLinesFrom(previous, "a.org/cal.pdf"), ["[pdf a.org/cal.pdf] JANUARY 2027", "[pdf a.org/cal.pdf] 30 PBE"]);
+  assert.deepEqual(linkedLinesFrom(undefined, "a.org/cal.pdf"), []);
 });
 
 test("the data file is well formed and every source is watched", () => {
