@@ -4,7 +4,7 @@ The home for pbefocus.com
 ## Shared branding
 
 `brand.css` is the family's visual identity layer: one accent color per site (quiz ruby,
-karaoke leaf green, coach amber, flashcards violet, score keeper royal blue; pbefocus.com keeps the family teal), the accent
+karaoke charcoal, coach gold, flashcards violet, score keeper navy; pbefocus.com keeps the family teal), the accent
 bar, header lockup (each tool leads with its own mark; the home page keeps the PBEfocus.com logo), nav dots and
 button fills. Each page sets `<html data-site="...">` and
 links `brand.css` after its own stylesheet.
