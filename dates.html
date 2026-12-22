@@ -658,7 +658,7 @@
         const dotKey = el("li", "key-dot");
         const dotSw = svgEl("svg", { width: 30, height: 18, "aria-hidden": "true" });
         dotSw.append(svgEl("circle", { class: "key-pin", cx: 15, cy: 9, r: 6 }));
-        dotKey.append(dotSw, "Known test place");
+        dotKey.append(dotSw, "Test location");
         legend.append(dotKey);
         for (const level of ["area", "conference", "union", "division"]) {
           const li = el("li");
