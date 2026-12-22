@@ -83,3 +83,12 @@ test("a team draft never adds more than 6 members or 2 alternates", () => {
   assert.equal(team.slots.filter((s) => !s.alternate).length, 6);
   assert.equal(team.slots.filter((s) => s.alternate).length, 2);
 });
+
+test("the shared seasons file has this year's books with Quiz's verse counts", async () => {
+  const { SEASONS } = await import("../shared/teams/seasons.js");
+  const season = SEASONS.find((s) => s.yearId === "2026-current");
+  assert.equal(season.name, "2026-2027");
+  const markBook = season.books.find((b) => b.id === "41-mark");
+  assert.deepEqual(markBook.chapters.filter((c) => c.number > 0).map((c) => c.verses), markVerses);
+  assert.equal(seasonChapters(season).length, 16 + 5 + 3 + 5 + 1 + 1);
+});
