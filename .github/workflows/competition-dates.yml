@@ -1,0 +1,72 @@
+# Weekly check of the conference, union and division pages that the PBE competition dates page
+# (dates.html, data in data/competitions.json) is built from, including the calendar PDFs (read with
+# OCR when they are pictures) and Google Calendars those pages link to. When a page's dates change, this opens
+# (or updates) a pull request on the competition-check branch with a report of what changed.
+# Nothing goes live until someone updates data/competitions.json on that branch and merges it.
+# scripts/pc/pbe-dates-pc-check.ps1 (on a Windows PC) keeps this turned on and checks the pages it can't read.
+name: Check PBE competition dates
+
+on:
+  schedule:
+    - cron: "17 13 * * 1" # Mondays, 13:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: competition-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: competition-check
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # While a review pull request is open, keep working on its branch so edits made there are not
+      # lost. Otherwise start fresh from main.
+      - name: Pick the branch
+        run: |
+          open=$(gh pr list --head "$BRANCH" --state open --json number --jq 'length')
+          if [ "$open" != "0" ] && git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            git checkout -B "$BRANCH" "origin/$BRANCH"
+          else
+            git checkout -B "$BRANCH" origin/main
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # pdftotext/pdftoppm read calendar PDFs; tesseract reads PDFs that are only pictures (OCR)
+      - name: Install PDF and OCR tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils tesseract-ocr
+
+      - name: Check the source pages
+        id: check
+        run: node scripts/check-competition-sources.mjs --report "$RUNNER_TEMP/report.md"
+
+      - name: Open or update the pull request
+        if: steps.check.outputs.needs_review == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/competition-sources-state.json
+          git commit -m "Competition date check $(date -u +%F)" || true
+          git push --force-with-lease origin "$BRANCH"
+          title="Check PBE competition dates ($(date -u +%F))"
+          number=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$title" --body-file "$RUNNER_TEMP/report.md"
+          elif ! gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/report.md"; then
+            # Repositories can block Actions from opening pull requests; fall back to an issue.
+            gh issue create --title "$title" --body-file "$RUNNER_TEMP/report.md"
+          fi

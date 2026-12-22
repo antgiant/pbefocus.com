@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PBE competition dates | PBEfocus.com</title>
+  <meta name="description" content="Pathfinder Bible Experience competition dates and places for the season: pick your conference for your own schedule, or see every area, conference, union and division test on a calendar, with a link to each source.">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="assets/favicon-512.png" sizes="512x512">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <style>
+    :root { --bg: #f4f8f8; --surface: #fff; --fg: #071d26; --muted: #4f6670; --line: #b8d5d5; --accent: #0f6370; --on-accent: #fff; --wash: #eefafa; color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0b1417; --surface: #121e22; --fg: #e6f0f1; --muted: #9db4ba; --line: #264048; --accent: #6fc3cf; --on-accent: #06181c; --wash: #172a2f; }
+    }
+    * { box-sizing: border-box; min-width: 0; }
+    body { margin: 0 auto; padding: 16px 16px 64px; max-width: 900px; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    a { color: var(--accent); }
+    main { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 24px 24px; }
+    h1 { font-size: 1.6rem; margin: 20px 0 4px; }
+    h2 { font-size: 1.15rem; margin: 32px 0 8px; }
+    .updated { color: var(--muted); margin: 0 0 16px; }
+    .short { background: var(--wash); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 4px; }
+    .short p { margin: 0; }
+    .short p + p { margin-top: 8px; }
+    .muted { color: var(--muted); }
+
+    .mine { background: var(--wash); border: 1px solid var(--line); border-radius: 10px; padding: 4px 16px 12px; margin: 16px 0; }
+    .mine h2 { margin-top: 12px; }
+    select { font: inherit; font-size: 16px; padding: 8px 10px; margin: 6px 0 4px; width: 100%; max-width: 420px; min-height: 44px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+
+    .events { list-style: none; padding: 0; margin: 0; }
+    .events li { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .events li:first-child { border-top: 0; }
+    .when, .who { font-weight: 600; }
+    .where, .note, .src { grid-column: 2; }
+    .note, .src { color: var(--muted); font-size: 0.92rem; }
+    .tbd { font-style: italic; color: var(--muted); }
+    .site { font-weight: 600; }
+    .level { display: inline-block; font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; margin-right: 6px; vertical-align: 1px; }
+    .yours { display: inline-block; font-size: 0.78rem; font-weight: 700; background: var(--accent); color: var(--on-accent); border-radius: 4px; padding: 0 6px; margin-left: 6px; vertical-align: 1px; }
+
+    .conference { border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px 10px; margin: 12px 0; }
+    .conference h3 { font-size: 1rem; margin: 6px 0 2px; }
+    .conference .union { color: var(--muted); font-size: 0.92rem; margin: 0 0 6px; }
+
+    .month { margin: 16px 0 24px; }
+    .month h3 { font-size: 1.05rem; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--accent); }
+    .agenda-day { padding: 2px 10px 4px; margin: 0 0 10px; border-left: 4px solid var(--line); }
+    .agenda-day.yours-day { border-left-color: var(--accent); background: var(--wash); border-radius: 0 6px 6px 0; }
+    .agenda-day h4 { font-size: 0.98rem; margin: 6px 0 0; }
+    .agenda-day .events li { grid-template-columns: minmax(0, 1fr); }
+    .agenda-day .events .when.one-day { display: none; }
+    .agenda-day .where, .agenda-day .note, .agenda-day .src { grid-column: 1; }
+    @media (max-width: 560px) {
+      main { padding: 4px 14px 18px; }
+      .events li { grid-template-columns: minmax(0, 1fr); }
+      .where, .note, .src { grid-column: 1; }
+    }
+    .area-pick { margin-top: 6px; }
+    .area-pick label { display: block; font-weight: 600; margin-top: 6px; }
+    .mapbox { position: relative; margin: 8px 0 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--wash); touch-action: manipulation; }
+    .mapbox svg { display: block; width: 100%; height: auto; }
+    .mapbox .land { fill: var(--surface); stroke: var(--line); stroke-width: 0.8; }
+    .mapbox .states { fill: none; stroke: var(--line); stroke-width: 0.6; }
+    .mapbox .borders { fill: none; stroke: var(--muted); stroke-width: 1.1; }
+    .dot { cursor: pointer; outline: none; }
+    /* One pattern per level, busier and darker the more local the level, so the level reads without color */
+    .tint { fill: var(--accent); }
+    .mark { fill: var(--accent); }
+    #p-division .tint { opacity: 0.07; } #p-division .mark { opacity: 0.55; }
+    #p-union .tint { opacity: 0.13; } #p-union .mark { opacity: 0.4; }
+    #p-conference .tint { opacity: 0.2; } #p-conference .mark { opacity: 0.5; }
+    #p-area .tint { opacity: 0.32; } #p-area .mark { opacity: 0.7; }
+    .region { stroke: var(--accent); stroke-width: 1; cursor: pointer; outline: none; }
+    .region.division { fill: url(#p-division); }
+    .region.union { fill: url(#p-union); }
+    .region.conference { fill: url(#p-conference); }
+    .region.area { fill: url(#p-area); }
+    /* One entry per line on a phone; on a wider screen the four levels sit in two even columns under the dot */
+    .legend { list-style: none; padding: 0; margin: 8px 0 4px; display: grid; grid-template-columns: 1fr; gap: 6px 32px; font-size: 0.9rem; }
+    .legend li { display: flex; align-items: center; gap: 8px; }
+    @media (min-width: 640px) {
+      .legend { grid-template-columns: repeat(2, max-content); }
+      .legend .key-dot { grid-column: 1 / -1; }
+    }
+    .legend .key-pin { fill: var(--fg); }
+    .legend svg { flex: none; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); }
+    .region.yours { stroke: var(--fg); stroke-width: 3; }
+    .region:hover, .region:focus-visible, .region.open { stroke: var(--fg); stroke-width: 4; }
+    .tip .sub { color: var(--muted); font-size: 0.85rem; margin: -2px 0 4px; }
+    .dot .hit { fill: transparent; }
+    .dot .pin { fill: var(--fg); stroke: var(--surface); stroke-width: 2; }
+    .dot .count { fill: var(--surface); font: 700 10px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+    .dot.yours .ring { fill: none; stroke: var(--fg); stroke-width: 3; }
+    .dot:focus-visible .pin, .dot.open .pin { stroke: var(--accent); stroke-width: 3; }
+    .tip { position: absolute; z-index: 2; width: min(270px, calc(100% - 16px)); background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.18); padding: 8px 10px; font-size: 0.9rem; }
+    .tip h3 { font-size: 0.95rem; margin: 0 0 4px; }
+    .tip ul { list-style: none; margin: 0; padding: 0; }
+    .tip li { padding: 6px 0; border-top: 1px solid var(--line); }
+    .tip li:first-child { border-top: 0; }
+    .tip { max-height: calc(100% - 16px); overflow-y: auto; }
+    .tip .next { margin-top: 4px; font-size: 0.85rem; color: var(--muted); }
+    .tip .next ul { margin-top: 2px; }
+    .tip .next li { border: 0; padding: 1px 0; }
+    .tip .jump { border: 0; background: none; padding: 2px 0; font: inherit; color: var(--link, var(--accent)); text-decoration: underline; cursor: pointer; text-align: left; min-height: 28px; }
+    .tip .close { position: absolute; top: 2px; right: 4px; border: 0; background: none; color: var(--muted); font-size: 1.3rem; line-height: 1; min-width: 36px; min-height: 36px; cursor: pointer; }
+    details.unmapped { margin-top: 8px; }
+    details.unmapped summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+    footer { margin-top: 16px; text-align: center; }
+  </style>
+</head>
+<body>
+  <p><a href="/">&larr; Back to PBEfocus.com</a></p>
+  <main>
+    <h1>PBE competition dates</h1>
+    <p class="updated" id="season">Pathfinder Bible Experience</p>
+
+    <div class="short">
+      <p id="about">We do our best to keep these dates right, but PBEfocus.com is not the official source for any of them.</p>
+      <p>Missing something, or see a mistake? Tell us in the <a href="https://github.com/antgiant/pbefocus.com/discussions">PBEfocus.com discussions</a>, with a link to the page where your conference or union posts its dates.</p>
+    </div>
+
+    <section class="mine" aria-labelledby="pick-label">
+      <h2 id="pick-label"><label for="pick">Find your conference</label></h2>
+      <select id="pick"><option value="">Choose your conference</option></select>
+      <div class="area-pick" id="area-box" hidden>
+        <label for="area">Your area</label>
+        <select id="area"><option value="">All areas</option></select>
+      </div>
+      <div id="schedule" hidden>
+        <h2>My schedule</h2>
+        <ul class="events" id="my-events"></ul>
+      </div>
+    </section>
+
+    <h2>Map</h2>
+    <p class="muted">Each state and province shows the most local level that has posted 2027 dates there: the darker and busier the pattern, the more local the level. Tap a state or province for its tests. Dots mark known test locations: hover over or tap one for its tests, the levels they lead to, and Google Maps links. Ringed dots and thick outlines are yours.</p>
+    <div class="mapbox" id="mapbox">
+      <svg id="map" role="group" aria-label="Map of test places"><defs><pattern id="p-division" width="10" height="10" patternUnits="userSpaceOnUse"><rect class="tint" width="10" height="10"/><circle class="mark" cx="5" cy="5" r="1.3"/></pattern><pattern id="p-union" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="tint" width="10" height="10"/><rect class="mark" width="2.5" height="10"/></pattern><pattern id="p-conference" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="tint" width="10" height="10"/><rect class="mark" width="2" height="10"/><rect class="mark" width="10" height="2"/></pattern><pattern id="p-area" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect class="tint" width="6" height="6"/><rect class="mark" width="3" height="6"/></pattern><clipPath id="land-clip"><path class="land-clip"/></clipPath></defs><path class="land"/><g id="regions" clip-path="url(#land-clip)"></g><path class="states"/><path class="borders"/><g id="dots"></g></svg>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+    <ul class="legend" id="legend" aria-label="Map key"></ul>
+    <details class="unmapped" id="unmapped">
+      <summary id="unmapped-title">Tests with no known location</summary>
+      <ul class="events" id="unmapped-list"></ul>
+    </details>
+
+    <h2>Calendar</h2>
+    <p class="muted">Every test we know of, by date.<span id="star-note" hidden> Tests on your schedule are marked &ldquo;Yours&rdquo;.</span></p>
+    <div id="calendar"><p>Loading&hellip;</p></div>
+
+    <h2>Not posted yet</h2>
+    <p>These pages haven&rsquo;t posted this season&rsquo;s dates yet. They are checked every week.</p>
+    <ul class="events" id="pending"></ul>
+
+    <h2>Something missing or wrong?</h2>
+    <p>Tell us in the <a href="https://github.com/antgiant/pbefocus.com/discussions">PBEfocus.com discussions</a>, with a link to the page where your conference or union posts its dates.</p>
+  </main>
+  <footer><a href="/privacy.html">Privacy policy</a> &middot; <a href="/terms.html">Terms</a> &middot; <a href="/">PBEfocus.com</a></footer>
+
+  <script type="module">
+    import { project, onMap, WIDTH, HEIGHT } from "/shared/dates/projection.js";
+
+    // The chosen conference (and area, where it has several) is kept in pbefocus.com's own storage,
+    // the same storage the shared team and block list uses, under its own key so it can never touch
+    // that list. Per device; other open tabs follow along.
+    const PICK_KEY = "pbe-dates:conference:v1";
+    const LEVELS = { area: "Area", conference: "Conference", union: "Union", division: "Finals" };
+    const ORDER = ["area", "conference", "union", "division"];
+    const LEVEL_KEY = { area: "Area dates posted", conference: "Conference dates, no area yet", union: "Union dates only", division: "Finals only" };
+    const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const SVG = "http://www.w3.org/2000/svg";
+
+    const el = (tag, cls, text) => {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    };
+    const svgEl = (tag, attrs) => {
+      const e = document.createElementNS(SVG, tag);
+      for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+      return e;
+    };
+    const day = (iso) => {
+      const [y, m, d] = iso.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    };
+    const fmt = (iso, opts) => day(iso).toLocaleDateString(undefined, opts);
+    const full = { weekday: "short", month: "short", day: "numeric", year: "numeric" };
+    function when(e) {
+      if (!e.endDate) return fmt(e.date, full);
+      return `${fmt(e.date, { weekday: "short", month: "short", day: "numeric" })} \u2013 ${fmt(e.endDate, full)}`;
+    }
+    const host = (url) => {
+      try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
+    };
+    const mapUrl = (p) => (p.place && p.map !== false ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.mapQuery || p.place)}` : null);
+    // Every place an event is held: its sites, or the event itself
+    const placesOf = (e) => e.sites || [{ place: e.place, placeNote: e.placeNote, mapQuery: e.mapQuery, map: e.map, lat: e.lat, lng: e.lng, state: e.state }];
+
+    function link(text, href) {
+      const a = el("a", null, text);
+      a.href = href;
+      a.rel = "noopener";
+      return a;
+    }
+    function sourceLine(url) {
+      const p = el("span", "src", "Source: ");
+      p.append(link(host(url), url));
+      return p;
+    }
+    function whereLines(e, sites) {
+      const out = [];
+      for (const site of sites) {
+        const where = el("span", "where");
+        if (site.label) where.append(el("span", "site", `${site.label}: `));
+        if (site.place) {
+          const map = mapUrl(site);
+          where.append(map ? link(site.place, map) : site.place);
+          out.push(where);
+          if (site.placeNote) out.push(el("span", "note", site.placeNote));
+        } else {
+          where.append(el("span", "tbd", site.placeNote || "Place not listed yet"));
+          out.push(where);
+        }
+      }
+      if (e.note) out.push(el("span", "note", e.note));
+      return out;
+    }
+    function eventItem(e, { showLevel = false, yours = false, sites = null } = {}) {
+      const li = el("li");
+      li.append(el("span", e.endDate ? "when" : "when one-day", when(e)));
+      const who = el("span", "who");
+      if (showLevel) who.append(el("span", "level", LEVELS[e.level] || e.level));
+      who.append(e.host);
+      if (e.label) who.append(el("span", "muted", ` \u00b7 ${e.label}`));
+      if (yours) who.append(el("span", "yours", "Yours"));
+      li.append(who);
+      li.append(...whereLines(e, sites || placesOf(e)));
+      li.append(sourceLine(e.source));
+      return li;
+    }
+    function missingItem(level, text, source) {
+      const li = el("li");
+      li.append(el("span", "when tbd", "Not posted yet"));
+      const who = el("span", "who");
+      who.append(el("span", "level", LEVELS[level]));
+      li.append(who);
+      li.append(el("span", "where", text));
+      if (source) li.append(sourceLine(source));
+      return li;
+    }
+    const byDate = (a, b) => a.date.localeCompare(b.date) || a.host.localeCompare(b.host);
+
+    function readPick() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PICK_KEY));
+        return { conference: typeof saved?.conference === "string" ? saved.conference : "", area: typeof saved?.area === "string" ? saved.area : "" };
+      } catch {
+        return { conference: "", area: "" };
+      }
+    }
+    function savePick(conference, area) {
+      try {
+        localStorage.setItem(PICK_KEY, JSON.stringify({ conference, area, updatedAt: Date.now() }));
+      } catch {
+        // This browser won't keep it; the page still works
+      }
+    }
+
+    async function load() {
+      const [data, map] = await Promise.all(
+        ["/data/competitions.json", "/data/map-north-america.json"].map(async (url) => {
+          const res = await fetch(url, { cache: "no-cache" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+      );
+      return { data, map };
+    }
+
+    function render({ data, map }) {
+      const checked = fmt(data.checked, { month: "long", day: "numeric", year: "numeric" });
+      document.getElementById("season").textContent = `${data.season} season (${data.books}) \u00b7 Checked ${checked}`;
+      if (data.about) document.getElementById("about").textContent = data.about;
+
+      const events = (data.events || []).map((e, i) => ({ ...e, id: i }));
+      const conferences = data.conferences || [];
+      const unionOf = new Map(conferences.map((c) => [c.name, c.union]));
+      const territoryOfConference = new Map(conferences.map((c) => [c.name, c.territory || []]));
+      const territoryOfUnion = new Map();
+      for (const c of conferences) {
+        if (!territoryOfUnion.has(c.union)) territoryOfUnion.set(c.union, []);
+        for (const code of c.territory || []) if (!territoryOfUnion.get(c.union).includes(code)) territoryOfUnion.get(c.union).push(code);
+      }
+      const pick = document.getElementById("pick");
+      const areaPick = document.getElementById("area");
+
+      // The areas a conference holds its area test in: each site of a multi-site area test, or each
+      // separately dated area test (such as Eastern Kansas and Eastern Nebraska)
+      function areasOf(name) {
+        const out = [];
+        for (const e of events.filter((e) => e.level === "area" && e.host === name)) {
+          // Keys use the date and name, not the list position, so a saved pick survives data updates
+          if (e.sites) e.sites.forEach((s, i) => out.push({ key: `${e.date}|${s.label || i}`, label: s.label || `Site ${i + 1}`, event: e.id, site: i }));
+          else out.push({ key: `${e.date}|${e.label || ""}`, label: e.label || "Area test", event: e.id, site: null });
+        }
+        return out.length > 1 ? out : [];
+      }
+
+      // What is on the picked schedule: event id -> the sites that are yours (null for all)
+      function scheduleOf(name, areaKey) {
+        const mine = new Map();
+        if (!name) return mine;
+        const union = unionOf.get(name);
+        const area = areasOf(name).find((a) => a.key === areaKey);
+        for (const e of events) {
+          if (e.level === "union" && e.host === union) mine.set(e.id, null);
+          else if (e.level === "division" && (e.division || "NAD") === "NAD") mine.set(e.id, null);
+          else if (e.level === "conference" && e.host === name) mine.set(e.id, null);
+          else if (e.level === "area" && e.host === name) {
+            if (!area) mine.set(e.id, null);
+            else if (area.event === e.id) mine.set(e.id, area.site == null ? null : [area.site]);
+          }
+        }
+        return mine;
+      }
+      const isYours = (mine, e, siteIndex = null) => mine.has(e.id) && (siteIndex == null || mine.get(e.id) == null || mine.get(e.id).includes(siteIndex));
+
+      // Pickers: every conference, grouped by union, whether or not it has posted dates
+      const unions = [...new Set(conferences.map((c) => c.union))].sort();
+      for (const union of unions) {
+        const group = document.createElement("optgroup");
+        group.label = union;
+        for (const c of conferences.filter((c) => c.union === union).sort((a, b) => a.name.localeCompare(b.name))) group.append(new Option(c.name, c.name));
+        pick.append(group);
+      }
+      function fillAreas(selected) {
+        const areas = areasOf(pick.value);
+        areaPick.textContent = "";
+        areaPick.append(new Option("All areas", ""));
+        areas.forEach((a) => areaPick.append(new Option(a.label, a.key)));
+        areaPick.value = areas.some((a) => a.key === selected) ? selected : "";
+        document.getElementById("area-box").hidden = !areas.length;
+      }
+
+      // My schedule: one line per level, in order, saying so when a level has no date yet
+      function drawSchedule(mine) {
+        const name = pick.value;
+        const list = document.getElementById("my-events");
+        list.textContent = "";
+        document.getElementById("schedule").hidden = !name;
+        document.getElementById("star-note").hidden = !name;
+        if (!name) return;
+        const pending = (data.notPostedYet || []).find((p) => p.host === name);
+        const missing = {
+          area: `${name} hasn\u2019t posted its area date yet.`,
+          conference: `${name} hasn\u2019t posted its conference date yet.`,
+          union: `The ${unionOf.get(name)} date hasn\u2019t been posted yet.`,
+          division: "The finals date hasn\u2019t been posted yet.",
+        };
+        for (const level of ORDER) {
+          const found = events.filter((e) => e.level === level && mine.has(e.id)).sort(byDate);
+          if (!found.length) list.append(missingItem(level, missing[level], level === "area" || level === "conference" ? pending?.source : null));
+          for (const e of found) {
+            const sites = mine.get(e.id) ? mine.get(e.id).map((i) => e.sites[i]) : null;
+            list.append(eventItem(e, { showLevel: true, sites }));
+          }
+        }
+      }
+
+      // Calendar, as an agenda: every test by date, grouped by month, yours marked
+      function drawCalendar(mine) {
+        const byDay = new Map();
+        for (const e of events) {
+          if (!byDay.has(e.date)) byDay.set(e.date, []);
+          byDay.get(e.date).push(e);
+        }
+        const cal = document.getElementById("calendar");
+        cal.textContent = "";
+        let month = null;
+        let box = null;
+        for (const iso of [...byDay.keys()].sort()) {
+          const [y, m] = iso.split("-").map(Number);
+          if (`${y}-${m}` !== month) {
+            month = `${y}-${m}`;
+            box = el("section", "month");
+            box.append(el("h3", null, `${MONTHS[m - 1]} ${y}`));
+            cal.append(box);
+          }
+          const list = byDay.get(iso).sort((a, b) => ORDER.indexOf(b.level) - ORDER.indexOf(a.level) || a.host.localeCompare(b.host));
+          const dayBox = el("div", `agenda-day${list.some((e) => mine.has(e.id)) ? " yours-day" : ""}`);
+          dayBox.append(el("h4", null, fmt(iso, { weekday: "long", month: "long", day: "numeric" })));
+          const ul = el("ul", "events");
+          list.forEach((e) => ul.append(eventItem(e, { showLevel: true, yours: mine.has(e.id) })));
+          dayBox.append(ul);
+          box.append(dayBox);
+        }
+      }
+
+      // Map: one dot per town, drawn on our own map of North America (no map service)
+      const svg = document.getElementById("map");
+      svg.setAttribute("viewBox", `0 0 ${WIDTH} ${HEIGHT}`);
+      svg.querySelector(".land").setAttribute("d", map.land);
+      svg.querySelector(".land-clip").setAttribute("d", map.land);
+      const regionShapes = map.regions || {};
+      svg.querySelector(".states").setAttribute("d", map.states);
+      svg.querySelector(".borders").setAttribute("d", map.borders);
+      const tip = document.getElementById("tip");
+      const mapbox = document.getElementById("mapbox");
+      let pinned = null;
+      // Where a test with no exact place could be: its state if known, else its conference's or union's area
+      function regionsOf(e, site) {
+        const known = site.state || e.state;
+        const area = known ? [known] : e.level === "union" ? territoryOfUnion.get(e.host) || [] : e.level === "division" ? [] : territoryOfConference.get(e.host) || [];
+        return { codes: area.filter((code) => regionShapes[code]), known: Boolean(known) || area.length === 1 };
+      }
+      let spots = new Map(); // event id -> the dots it is drawn at: { dot, group, site }
+
+      // The higher levels a test leads to: area -> conference, union and finals; conference -> union
+      // and finals; union -> finals. A level with no posted test shows as "not posted yet".
+      function nextLevels(e) {
+        const division = e.division || "NAD";
+        if (e.level === "division" || division !== "NAD") return [];
+        const union = e.level === "union" ? e.host : e.union || unionOf.get(e.host);
+        const out = [];
+        const add = (level, list, host) => (list.length ? list.forEach((x) => out.push({ level, e: x })) : out.push({ level, host, e: null }));
+        if (e.level === "area") add("conference", events.filter((x) => x.level === "conference" && x.host === e.host), e.host);
+        if (e.level === "area" || e.level === "conference") add("union", union ? events.filter((x) => x.level === "union" && x.host === union) : [], union || "Union");
+        add("division", events.filter((x) => x.level === "division" && (x.division || "NAD") === "NAD"), "NAD");
+        return out;
+      }
+      function nextList(e, pin) {
+        const next = nextLevels(e);
+        if (!next.length) return null;
+        const box = el("div", "next");
+        box.append("Leads to:");
+        const ul = el("ul");
+        for (const n of next) {
+          const name = n.level === "division" ? "Finals" : `${LEVELS[n.level]} test`;
+          if (!n.e) {
+            ul.append(el("li", null, `${name} · not posted yet`));
+            continue;
+          }
+          const at = spots.get(n.e.id) || [];
+          if (!at.length) {
+            const place = placesOf(n.e).map((p) => p.place).filter(Boolean).join("; ");
+            ul.append(el("li", null, `${name} · ${when(n.e)} · ${place ? `${place} (not on the map)` : "place not set"}`));
+            continue;
+          }
+          // Each dot it is drawn at, then one link for its striped area if it has no exact place
+          const targets = at.filter((spot) => !spot.region);
+          const area = at.find((spot) => spot.region);
+          if (area) targets.push({ ...area, text: `${name} · ${when(n.e)} · place not posted yet (see ${area.group.town})` });
+          for (const spot of targets) {
+            const text = spot.text || `${name} · ${when(n.e)} · ${spot.site.label ? `${spot.site.label}, ` : ""}${spot.site.place}`;
+            const li = el("li");
+            if (pin) {
+              const b = el("button", "jump", text);
+              b.type = "button";
+              b.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                showTip(spot.dot, spot.group, spot.group.x, spot.group.y, true);
+                spot.dot.focus();
+              });
+              li.append(b);
+            } else li.append(text);
+            ul.append(li);
+          }
+        }
+        box.append(ul);
+        return box;
+      }
+
+      function hideTip() {
+        tip.hidden = true;
+        if (pinned) pinned.classList.remove("open");
+        pinned = null;
+      }
+      function showTip(dot, group, x, y, pin) {
+        if (pinned && pinned !== dot) pinned.classList.remove("open");
+        pinned = pin ? dot : null;
+        dot.classList.toggle("open", pin);
+        tip.textContent = "";
+        if (pin) {
+          const close = el("button", "close", "\u00d7");
+          close.type = "button";
+          close.setAttribute("aria-label", "Close");
+          close.addEventListener("click", () => {
+            hideTip();
+            dot.focus();
+          });
+          tip.append(close);
+        }
+        tip.append(el("h3", null, group.town));
+        if (group.region) {
+          tip.append(el("p", "sub", LEVEL_KEY[group.level]));
+          if (group.waiting.length) tip.append(el("p", "sub", `Not posted yet: ${group.waiting.join(", ")}`));
+        }
+        const ul = el("ul");
+        for (const { e, site, known, placed } of group.items) {
+          const li = el("li");
+          const top = el("div");
+          top.append(el("strong", null, when(e)));
+          if (isYours(currentMine, e, site.index)) top.append(el("span", "yours", "Yours"));
+          li.append(top);
+          const who = el("div");
+          who.append(el("span", "level", LEVELS[e.level] || e.level), e.host + (e.label ? ` \u00b7 ${e.label}` : "") + (site.label ? ` \u00b7 ${site.label}` : ""));
+          li.append(who);
+          const where = el("div");
+          if (group.region && !placed) {
+            where.append([site.place, site.placeNote].filter(Boolean).join(" · ") || "Place not posted yet");
+            li.append(where);
+            if (e.level !== "division") li.append(el("div", "sub", known ? `Somewhere in ${group.town}` : `Could be anywhere in the ${e.host} area`));
+          } else {
+            const url = mapUrl(site);
+            where.append(url ? link(site.place, url) : site.place);
+            li.append(where);
+          }
+          // A state's pop-up already lists every level there, so only a dot's pop-up gets "Leads to"
+          const next = group.region ? null : nextList(e, pin);
+          if (next) li.append(next);
+          ul.append(li);
+        }
+        tip.append(ul);
+        tip.hidden = false;
+        // Place it beside the dot, kept inside the map
+        const scale = mapbox.clientWidth / WIDTH;
+        const px = x * scale;
+        const py = y * scale;
+        const w = tip.offsetWidth;
+        const h = tip.offsetHeight;
+        let left = px + 14;
+        if (left + w > mapbox.clientWidth - 8) left = px - w - 14;
+        left = Math.max(8, Math.min(left, mapbox.clientWidth - w - 8));
+        let top = py - h / 2;
+        top = Math.max(8, Math.min(top, mapbox.clientHeight - h - 8));
+        if (h > mapbox.clientHeight - 16) top = 8;
+        tip.style.left = `${left}px`;
+        tip.style.top = `${top}px`;
+      }
+
+      // Hover with a mouse to peek; click, tap or Enter to pin the pop-up open
+      function wire(target, group) {
+        target.addEventListener("pointerenter", (ev) => {
+          if (ev.pointerType === "mouse" && !pinned) showTip(target, group, group.x, group.y, false);
+        });
+        target.addEventListener("pointerleave", (ev) => {
+          if (ev.pointerType === "mouse" && !pinned) hideTip();
+        });
+        target.addEventListener("click", () => {
+          if (pinned === target) hideTip();
+          else showTip(target, group, group.x, group.y, true);
+        });
+        target.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            if (pinned === target) hideTip();
+            else showTip(target, group, group.x, group.y, true);
+          }
+        });
+      }
+
+      const isPlaced = (site) => Boolean(site.place) && site.lat != null && site.lng != null && onMap(site.lng, site.lat);
+
+      function drawMap(mine) {
+        const dots = document.getElementById("dots");
+        dots.textContent = "";
+        hideTip();
+        spots = new Map();
+        const groups = new Map();
+        const unmapped = new Map(); // event id -> the event and its sites that have no spot on the map
+        for (const e of [...events].sort(byDate)) {
+          placesOf(e).forEach((site, index) => {
+            const s = { ...site, index: e.sites ? index : null };
+            if (isPlaced(s)) {
+              // Places too close to tell apart at this size share one dot
+              const [px, py] = project(s.lng, s.lat);
+              let group = [...groups.values()].find((g) => Math.hypot(g.x - px, g.y - py) < 12);
+              if (!group) {
+                group = { x: px, y: py, items: [] };
+                groups.set(`${s.lat},${s.lng}`, group);
+              }
+              group.items.push({ e, site: s });
+            } else {
+              if (!unmapped.has(e.id)) unmapped.set(e.id, { e, sites: [] });
+              unmapped.get(e.id).sites.push(site);
+            }
+          });
+        }
+        for (const group of groups.values()) {
+          const places = [...new Set(group.items.map((i) => i.site.place))];
+          group.town = places.length === 1 ? places[0] : `${group.items.length} tests here`;
+          const { x, y } = group;
+          const yours = group.items.some(({ e, site }) => isYours(mine, e, site.index));
+          const n = group.items.length;
+          const dot = svgEl("g", { class: `dot${yours ? " yours" : ""}`, tabindex: "0", role: "button" });
+          dot.setAttribute("aria-label", `${group.items[0].site.place}: ${n} test${n > 1 ? "s" : ""}${yours ? ", on your schedule" : ""}`);
+          dot.append(svgEl("circle", { class: "hit", cx: x, cy: y, r: 18 }));
+          if (yours) dot.append(svgEl("circle", { class: "ring", cx: x, cy: y, r: 13 }));
+          dot.append(svgEl("circle", { class: "pin", cx: x, cy: y, r: n > 1 ? 9 : 7 }));
+          if (n > 1) {
+            const t = svgEl("text", { class: "count", x, y });
+            t.textContent = String(n);
+            dot.append(t);
+          }
+          wire(dot, group);
+          dots.append(dot);
+          for (const { e, site } of group.items) {
+            if (!spots.has(e.id)) spots.set(e.id, []);
+            spots.get(e.id).push({ dot, group, site });
+          }
+        }
+        // Every state and province takes the pattern of the most local level with 2027 dates there:
+        // area, then conference, then union, then the division finals. Its pop-up lists those tests.
+        const regionsBox = document.getElementById("regions");
+        regionsBox.textContent = "";
+        const counts = { area: 0, conference: 0, union: 0, division: 0 };
+        const myStates = territoryOfConference.get(pick.value) || [];
+        for (const [code, shapeData] of Object.entries(regionShapes)) {
+          const here = conferences.filter((c) => (c.territory || []).includes(code));
+          if (!here.length) continue;
+          const names = new Set(here.map((c) => c.name));
+          const unionsHere = new Set(here.map((c) => c.union));
+          const covering = events.filter((e) =>
+            e.level === "division" ? (e.division || "NAD") === "NAD" : e.level === "union" ? unionsHere.has(e.host) : names.has(e.host)
+          );
+          const level = ["area", "conference", "union", "division"].find((l) => covering.some((e) => e.level === l));
+          if (!level) continue;
+          counts[level]++;
+          const group = { region: true, code, level, town: shapeData.name, x: shapeData.x, y: shapeData.y, items: [] };
+          group.waiting = [...names].filter((n) => !events.some((e) => e.host === n && (e.level === "area" || e.level === "conference"))).sort();
+          for (const e of [...covering].sort(byDate)) {
+            placesOf(e).forEach((site, index) => {
+              if (site.state && site.state !== code) return;
+              const s = { ...site, index: e.sites ? index : null };
+              const placed = isPlaced(site);
+              if (!placed && !regionsOf(e, s).codes.includes(code)) return;
+              group.items.push({ e, site: s, placed, known: !placed && regionsOf(e, s).known });
+            });
+          }
+          const yours = myStates.includes(code);
+          const shape = svgEl("path", { class: `region ${level}${yours ? " yours" : ""}`, d: shapeData.d, tabindex: "0", role: "button" });
+          shape.setAttribute("aria-label", `${shapeData.name}: ${LEVEL_KEY[level]}${yours ? ", your conference" : ""}`);
+          wire(shape, group);
+          regionsBox.append(shape);
+          // Tests with no exact place can be reached from the "Leads to" links of the dots
+          for (const { e, site, placed } of group.items) {
+            if (placed || e.level === "division") continue;
+            if (!spots.has(e.id)) spots.set(e.id, []);
+            spots.get(e.id).push({ dot: shape, group, site, region: true });
+          }
+        }
+        const legend = document.getElementById("legend");
+        legend.textContent = "";
+        const dotKey = el("li", "key-dot");
+        const dotSw = svgEl("svg", { width: 30, height: 18, "aria-hidden": "true" });
+        dotSw.append(svgEl("circle", { class: "key-pin", cx: 15, cy: 9, r: 6 }));
+        dotKey.append(dotSw, "Test location");
+        legend.append(dotKey);
+        for (const level of ["area", "conference", "union", "division"]) {
+          const li = el("li");
+          const sw = svgEl("svg", { width: 30, height: 18, "aria-hidden": "true" });
+          sw.append(svgEl("rect", { width: 30, height: 18, fill: `url(#p-${level})` }));
+          li.append(sw, `${LEVEL_KEY[level]} (${counts[level]})`);
+          legend.append(li);
+        }
+
+        const list = document.getElementById("unmapped-list");
+        list.textContent = "";
+        for (const { e, sites } of unmapped.values()) list.append(eventItem(e, { showLevel: true, yours: mine.has(e.id), sites: e.sites ? sites : null }));
+        document.getElementById("unmapped-title").textContent = `Tests with no known location (${unmapped.size})`;
+      }
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape" && !tip.hidden) hideTip();
+      });
+      document.addEventListener("click", (ev) => {
+        if (pinned && !tip.contains(ev.target) && !ev.target.closest?.(".dot, .region")) hideTip();
+      });
+
+      const pendingList = document.getElementById("pending");
+      for (const p of (data.notPostedYet || []).slice().sort((a, b) => a.host.localeCompare(b.host))) {
+        const li = el("li");
+        li.append(el("span", "when tbd", "Not posted"));
+        li.append(el("span", "who", p.host));
+        if (p.note) li.append(el("span", "where", p.note));
+        li.append(sourceLine(p.source));
+        pendingList.append(li);
+      }
+
+      let currentMine = new Map();
+      function redraw() {
+        currentMine = scheduleOf(pick.value, areaPick.value);
+        drawSchedule(currentMine);
+        drawCalendar(currentMine);
+        drawMap(currentMine);
+      }
+      const saved = readPick();
+      if (unionOf.has(saved.conference)) pick.value = saved.conference;
+      fillAreas(saved.area);
+      pick.addEventListener("change", () => {
+        fillAreas("");
+        savePick(pick.value, areaPick.value);
+        redraw();
+      });
+      areaPick.addEventListener("change", () => {
+        savePick(pick.value, areaPick.value);
+        redraw();
+      });
+      // Another open tab picked something else
+      addEventListener("storage", (event) => {
+        if (event.key !== PICK_KEY) return;
+        const next = readPick();
+        if (next.conference !== "" && !unionOf.has(next.conference)) return;
+        pick.value = next.conference;
+        fillAreas(next.area);
+        redraw();
+      });
+      redraw();
+    }
+
+    load().then(render).catch(() => {
+      const cal = document.getElementById("calendar");
+      cal.textContent = "";
+      cal.append(el("p", null, "The dates could not be loaded. Please try again later."));
+    });
+  </script>
+</body>
+</html>
