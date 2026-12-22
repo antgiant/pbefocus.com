@@ -18,6 +18,13 @@
 //                                                              write the report to competition-report.md
 //   node scripts/check-competition-sources.mjs --report FILE   write the report somewhere else
 //
+// The Windows PC check (scripts/pc/pbe-dates-pc-check.ps1) also uses:
+//   --state FILE           keep the comparison state in FILE instead of the repository's state file
+//   --only-failing FILE    check only the sources that GitHub's last check (state FILE) could not read
+//   --from-pc              word the report for the PC check, and only report a source the PC also
+//                          can't read the first time it fails, so the same failure isn't reported weekly
+//   --status FILE          write needs_review=true or needs_review=false to FILE
+//
 // PDFs need poppler-utils (pdftotext, pdftoppm) and tesseract-ocr installed; the workflow installs them.
 // Exit code is 0 whether or not anything changed; the workflow decides from the report what to do.
 import { promises as fs } from "node:fs";
@@ -190,6 +197,11 @@ export function sourcesFrom(data) {
   return [...urls].sort();
 }
 
+/** The sources a state file (GitHub's last check) says could not be read, in the given order. */
+export function failingSources(urls, state) {
+  return urls.filter((url) => (state?.pages?.[url]?.failures || 0) > 0);
+}
+
 /** Lines in `after` that were not in `before`, and the other way round. */
 export function lineDiff(before, after) {
   const a = new Set(before);
@@ -215,13 +227,14 @@ export function compare(url, previous, result, today) {
 const quote = (line) => "    " + line.replace(/[<>]/g, (c) => (c === "<" ? "&lt;" : "&gt;"));
 
 /** The Markdown report for the pull request (or issue) the workflow opens. */
-export function report(results, today) {
+export function report(results, today, { fromPc = false } = {}) {
   const changed = results.filter((r) => r.kind === "changed");
   const fresh = results.filter((r) => r.kind === "new");
   const errors = results.filter((r) => r.kind === "error");
+  const errorsToReport = fromPc ? errors.filter((r) => r.failures === 1) : errors;
   const notes = results.filter((r) => r.notes?.length);
-  const out = [`# PBE competition date check, ${today}`, ""];
-  if (!changed.length && !fresh.length && !errors.length) {
+  const out = [fromPc ? `# PC check of PBE competition dates, ${today}` : `# PBE competition date check, ${today}`, ""];
+  if (!changed.length && !fresh.length && !errorsToReport.length) {
     out.push(`No changes on the ${results.length} source pages.`);
     return { text: out.join("\n") + "\n", needsReview: false };
   }
@@ -230,7 +243,9 @@ export function report(results, today) {
     "",
     "Lines marked [pdf ...], [image ...] or [calendar ...] come from a calendar PDF, picture or calendar that the page links to. Pictures, and PDFs that are pictures, are read with OCR, so check those lines against the file itself.",
     "",
-    "Before merging, update `data/competitions.json` on this branch to match what the pages now say, and set `checked` to today. Merging puts the dates page live.",
+    fromPc
+      ? "GitHub's weekly check could not read these pages, so a PC checked them instead. To change the dates page, update `data/competitions.json` in the open competition-check pull request (or a new one) and merge it. Nothing changes on the site until then."
+      : "Before merging, update `data/competitions.json` on this branch to match what the pages now say, and set `checked` to today. Merging puts the dates page live.",
     ""
   );
   for (const r of changed) {
@@ -242,9 +257,9 @@ export function report(results, today) {
     out.push(`## First check: ${r.url}`, "");
     out.push(...(r.lines.length ? r.lines.slice(0, 60).map(quote) : ["    (no date lines found)"]), "");
   }
-  if (errors.length) {
-    out.push("## Could not read", "");
-    for (const r of errors) out.push(`- ${r.url}: ${r.error}${r.failures > 1 ? ` (${r.failures} checks in a row)` : ""}`);
+  if (errorsToReport.length) {
+    out.push(fromPc ? "## The PC could not read these either" : "## Could not read", "");
+    for (const r of errorsToReport) out.push(`- ${r.url}: ${r.error}${r.failures > 1 ? ` (${r.failures} checks in a row)` : ""}`);
     out.push("");
   }
   if (notes.length) {
@@ -324,21 +339,32 @@ async function collect(url) {
 
 async function main() {
   const args = process.argv.slice(2);
-  const reportPath = args.includes("--report") ? args[args.indexOf("--report") + 1] : path.join(root, "competition-report.md");
+  const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
+  const reportPath = opt("--report") || path.join(root, "competition-report.md");
+  const statePath = opt("--state") || STATE;
+  const fromPc = args.includes("--from-pc");
   const today = new Date().toISOString().slice(0, 10);
   const data = JSON.parse(await fs.readFile(DATA, "utf8"));
-  const state = JSON.parse(await fs.readFile(STATE, "utf8").catch(() => '{"pages":{}}'));
+  const state = JSON.parse(await fs.readFile(statePath, "utf8").catch(() => '{"pages":{}}'));
+  let urls = sourcesFrom(data);
+  if (opt("--only-failing")) {
+    const github = JSON.parse(await fs.readFile(opt("--only-failing"), "utf8").catch(() => '{"pages":{}}'));
+    urls = failingSources(urls, github);
+  }
   const results = [];
-  const pages = {};
-  for (const url of sourcesFrom(data)) {
+  // Keep what the state file knows about sources not checked this time
+  const pages = fromPc ? { ...(state.pages || {}) } : {};
+  for (const url of urls) {
     const r = compare(url, state.pages?.[url], await collect(url), today);
     pages[url] = r.entry;
     results.push(r);
     console.log(`${r.kind.padEnd(7)} ${url}${r.error ? `  (${r.error})` : ""}`);
   }
-  await fs.writeFile(STATE, JSON.stringify({ pages }, null, 2) + "\n");
-  const { text, needsReview } = report(results, today);
+  await fs.mkdir(path.dirname(path.resolve(statePath)), { recursive: true });
+  await fs.writeFile(statePath, JSON.stringify({ pages }, null, 2) + "\n");
+  const { text, needsReview } = urls.length || !fromPc ? report(results, today, { fromPc }) : { text: "Every source was readable on GitHub's last check.\n", needsReview: false };
   await fs.writeFile(reportPath, text);
+  if (opt("--status")) await fs.writeFile(opt("--status"), `needs_review=${needsReview}\n`);
   if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, `needs_review=${needsReview}\n`);
   console.log(needsReview ? "Report written: needs review." : "No changes.");
 }

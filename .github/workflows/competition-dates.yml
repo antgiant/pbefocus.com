@@ -3,6 +3,7 @@
 # OCR when they are pictures) and Google Calendars those pages link to. When a page's dates change, this opens
 # (or updates) a pull request on the competition-check branch with a report of what changed.
 # Nothing goes live until someone updates data/competitions.json on that branch and merges it.
+# scripts/pc/pbe-dates-pc-check.ps1 (on a Windows PC) keeps this turned on and checks the pages it can't read.
 name: Check PBE competition dates
 
 on:

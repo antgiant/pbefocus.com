@@ -13,6 +13,7 @@ import {
   sourcesFrom,
   compare,
   report,
+  failingSources,
 } from "../scripts/check-competition-sources.mjs";
 
 const page = `<html><head><style>p{}</style><script>var d="Jan 1";</script></head><body>
@@ -101,6 +102,18 @@ test("report only asks for review when something changed or failed", () => {
   const r = report([{ kind: "changed", url: "a", added: ["Feb 13 <b>"], removed: [] }], "2026-12-22");
   assert.equal(r.needsReview, true);
   assert.match(r.text, /Feb 13 &lt;b&gt;/);
+});
+
+test("the PC check only takes the sources GitHub could not read, and reports a repeat failure once", () => {
+  const github = { pages: { a: { failures: 0 }, b: { failures: 2, lastError: "HTTP 403" } } };
+  assert.deepEqual(failingSources(["a", "b", "c"], github), ["b"]);
+  assert.deepEqual(failingSources(["a"], null), []);
+  const first = report([{ kind: "error", url: "b", error: "HTTP 403", failures: 1 }], "2026-12-22", { fromPc: true });
+  assert.equal(first.needsReview, true);
+  assert.match(first.text, /PC check/);
+  const again = report([{ kind: "error", url: "b", error: "HTTP 403", failures: 2 }], "2026-12-22", { fromPc: true });
+  assert.equal(again.needsReview, false);
+  assert.equal(report([{ kind: "error", url: "b", error: "HTTP 403", failures: 2 }], "2026-12-22").needsReview, true);
 });
 
 test("the data file is well formed and every source is watched", () => {

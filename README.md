@@ -24,7 +24,7 @@ read from `data/competitions.json`. Each entry links to the conference, union or
 from, and each place links to Google Maps (`mapQuery` overrides the search; `map: false` turns it off).
 The "Find your conference" picker lists every NAD conference (the `conferences` list), with or without
 posted dates, and shows that conference's own schedule. The pick is kept in pbefocus.com's storage under
-`pbe-dates:conference:v1`, apart from the shared team list's keys. An agenda lists every test by date, and a map shows where they are: dots are placed from each
+`pbe-dates:conference:v1`, apart from the shared team list's keys. A map shows where the tests are, and each test there links to the higher levels it leads to; an agenda under it lists every test by date. Map dots are placed from each
 entry's `lat`/`lng` (the town is enough) with `shared/dates/projection.js`, on a map of North America
 in `data/map-north-america.json` that `scripts/build-dates-map.mjs` built from us-atlas and world-atlas
 (Natural Earth). The map loads nothing from other sites. Conferences with several area sites get a
@@ -40,3 +40,5 @@ the dates itself.
 
 If the repository doesn't allow Actions to open pull requests (Settings > Actions > General >
 "Allow GitHub Actions to create and approve pull requests"), it opens an issue with the same report instead.
+
+A Windows PC can back up the weekly check: `scripts/pc/pbe-dates-pc-check.ps1` turns the check back on if GitHub pauses it after 60 quiet days, and checks from the PC the pages GitHub couldn't read, reporting on one GitHub issue. Setup is in [`scripts/pc/README.md`](scripts/pc/README.md).
