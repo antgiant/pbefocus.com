@@ -4,39 +4,67 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PBE competition dates | PBEfocus.com</title>
-  <meta name="description" content="Pathfinder Bible Experience competition dates and places for the season: area, conference, union and division finals, with a link to each source.">
+  <meta name="description" content="Pathfinder Bible Experience competition dates and places for the season: pick your conference for your own schedule, or see every area, conference, union and division test on a calendar, with a link to each source.">
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="assets/favicon-512.png" sizes="512x512">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <style>
-    :root { --bg: #f4f8f8; --surface: #fff; --fg: #071d26; --muted: #4f6670; --line: #b8d5d5; --accent: #0f6370; --wash: #eefafa; color-scheme: light dark; }
+    :root { --bg: #f4f8f8; --surface: #fff; --fg: #071d26; --muted: #4f6670; --line: #b8d5d5; --accent: #0f6370; --on-accent: #fff; --wash: #eefafa; color-scheme: light dark; }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #0b1417; --surface: #121e22; --fg: #e6f0f1; --muted: #9db4ba; --line: #264048; --accent: #6fc3cf; --wash: #172a2f; }
+      :root { --bg: #0b1417; --surface: #121e22; --fg: #e6f0f1; --muted: #9db4ba; --line: #264048; --accent: #6fc3cf; --on-accent: #06181c; --wash: #172a2f; }
     }
-    * { box-sizing: border-box; }
-    body { margin: 0 auto; padding: 16px 16px 64px; max-width: 820px; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; min-width: 0; }
+    body { margin: 0 auto; padding: 16px 16px 64px; max-width: 900px; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
     a { color: var(--accent); }
     main { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 24px 24px; }
     h1 { font-size: 1.6rem; margin: 20px 0 4px; }
-    h2 { font-size: 1.15rem; margin: 28px 0 8px; }
+    h2 { font-size: 1.15rem; margin: 32px 0 8px; }
     .updated { color: var(--muted); margin: 0 0 16px; }
     .short { background: var(--wash); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 4px; }
+    .muted { color: var(--muted); }
+
+    .mine { background: var(--wash); border: 1px solid var(--line); border-radius: 10px; padding: 4px 16px 12px; margin: 16px 0; }
+    .mine h2 { margin-top: 12px; }
+    select { font: inherit; font-size: 16px; padding: 8px 10px; margin: 6px 0 4px; width: 100%; max-width: 420px; min-height: 44px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+
     .events { list-style: none; padding: 0; margin: 0; }
-    .events li { display: grid; grid-template-columns: 11rem 1fr; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .events li { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
     .events li:first-child { border-top: 0; }
-    .when { font-weight: 600; }
-    .who { font-weight: 600; }
+    .when, .who { font-weight: 600; }
     .where, .note, .src { grid-column: 2; }
     .note, .src { color: var(--muted); font-size: 0.92rem; }
     .tbd { font-style: italic; color: var(--muted); }
-    .level { display: inline-block; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; margin-right: 6px; }
+    .level { display: inline-block; font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; margin-right: 6px; vertical-align: 1px; }
+    .yours { display: inline-block; font-size: 0.78rem; font-weight: 700; background: var(--accent); color: var(--on-accent); border-radius: 4px; padding: 0 6px; margin-left: 6px; vertical-align: 1px; }
+
     .conference { border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px 10px; margin: 12px 0; }
     .conference h3 { font-size: 1rem; margin: 6px 0 2px; }
     .conference .union { color: var(--muted); font-size: 0.92rem; margin: 0 0 6px; }
-    label { font-weight: 600; }
-    select { font: inherit; padding: 4px 8px; margin: 6px 0 4px; max-width: 100%; }
+
+    .month { margin: 16px 0 24px; }
+    .month h3 { font-size: 1rem; margin: 0 0 6px; }
+    .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+    .dow { font-size: 0.75rem; color: var(--muted); text-align: center; padding-bottom: 2px; }
+    .day { min-height: 3.2rem; border: 1px solid var(--line); border-radius: 6px; padding: 3px 4px; font: inherit; font-size: 0.8rem; text-align: left; background: var(--surface); color: var(--fg); display: flex; flex-direction: column; gap: 2px; }
+    .day.empty { border-color: transparent; background: transparent; }
+    .day .n { font-weight: 600; }
+    .day.has { cursor: pointer; border-width: 2px; border-color: var(--accent); }
+    .day.has .count { font-weight: 700; color: var(--accent); }
+    .day.yours-day { background: var(--wash); }
+    .day.yours-day .n::after { content: " \2605"; color: var(--accent); }
+    .day[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 1px; }
+    .day .tags { display: none; }
+    .day .tags span { display: block; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .day:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+    .dayinfo { margin-top: 8px; }
+    @media (min-width: 720px) {
+      .day { min-height: 5.5rem; }
+      .day .tags { display: block; }
+      .day .count { display: none; }
+    }
     @media (max-width: 560px) {
-      .events li { grid-template-columns: 1fr; }
+      main { padding: 4px 14px 18px; }
+      .events li { grid-template-columns: minmax(0, 1fr); }
       .where, .note, .src { grid-column: 1; }
     }
     footer { margin-top: 16px; text-align: center; }
@@ -47,7 +75,22 @@
   <main>
     <h1>PBE competition dates</h1>
     <p class="updated" id="season">Pathfinder Bible Experience</p>
+
+    <section class="mine" aria-labelledby="pick-label">
+      <h2 id="pick-label"><label for="pick">Find your conference</label></h2>
+      <select id="pick"><option value="">Choose your conference</option></select>
+      <p class="muted" id="saved-note">Your choice is remembered on this device for every PBEfocus.com page.</p>
+      <div id="schedule" hidden>
+        <h2>My schedule</h2>
+        <ul class="events" id="my-events"></ul>
+      </div>
+    </section>
+
     <p class="short" id="about">Each conference and union posts its own dates, so check with yours before you travel.</p>
+
+    <h2>Calendar</h2>
+    <p class="muted">Every test we know of, by date. Tap a date to see its tests.<span id="star-note" hidden> Dates with &#9733; are on your schedule.</span></p>
+    <div id="calendar"></div>
 
     <h2>Division finals</h2>
     <ul class="events" id="finals"><li>Loading&hellip;</li></ul>
@@ -56,8 +99,6 @@
     <ul class="events" id="unions"></ul>
 
     <h2>Area and conference level</h2>
-    <p><label for="pick">Find your conference</label><br>
-      <select id="pick"><option value="">All conferences</option></select></p>
     <div id="conferences"></div>
 
     <h2>Not posted yet</h2>
@@ -70,7 +111,14 @@
   <footer><a href="/privacy.html">Privacy policy</a> &middot; <a href="/terms.html">Terms</a> &middot; <a href="/">PBEfocus.com</a></footer>
 
   <script type="module">
+    // The chosen conference is kept in pbefocus.com's own storage, the same storage the shared team
+    // and block list uses, under its own key so it can never touch that list. Per device, like the
+    // list's current pick; other open tabs follow along.
+    const PICK_KEY = "pbe-dates:conference:v1";
     const LEVELS = { area: "Area", conference: "Conference", union: "Union", division: "Finals" };
+    const ORDER = ["area", "conference", "union", "division"];
+    const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
     const el = (tag, cls, text) => {
       const e = document.createElement(tag);
       if (cls) e.className = cls;
@@ -81,37 +129,83 @@
       const [y, m, d] = iso.split("-").map(Number);
       return new Date(y, m - 1, d);
     };
+    const isoOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     const fmt = (iso, opts) => day(iso).toLocaleDateString(undefined, opts);
+    const full = { weekday: "short", month: "short", day: "numeric", year: "numeric" };
     function when(e) {
-      const full = { weekday: "short", month: "short", day: "numeric", year: "numeric" };
       if (!e.endDate) return fmt(e.date, full);
       return `${fmt(e.date, { weekday: "short", month: "short", day: "numeric" })} \u2013 ${fmt(e.endDate, full)}`;
     }
-    function host(url) {
+    // Every day an event covers (two-day finals count on both days)
+    function daysOf(e) {
+      const out = [];
+      for (let d = day(e.date), end = day(e.endDate || e.date); d <= end; d.setDate(d.getDate() + 1)) out.push(isoOf(d));
+      return out;
+    }
+    const host = (url) => {
       try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
+    };
+    const shortName = (e) => e.short || (e.level === "union" ? e.host : `${e.host.replace(/ (Conference|Mission)$/, "")} ${e.level}`);
+    const mapUrl = (e) => (e.place && e.map !== false ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.mapQuery || e.place)}` : null);
+
+    function link(text, href) {
+      const a = el("a", null, text);
+      a.href = href;
+      a.rel = "noopener";
+      return a;
     }
     function sourceLine(url) {
       const p = el("span", "src", "Source: ");
-      const a = el("a", null, host(url));
-      a.href = url;
-      a.rel = "noopener";
-      p.append(a);
+      p.append(link(host(url), url));
       return p;
     }
-    function eventItem(e, { showHost = true, showLevel = false } = {}) {
+    function eventItem(e, { showLevel = false, yours = false } = {}) {
       const li = el("li");
       li.append(el("span", "when", when(e)));
       const who = el("span", "who");
       if (showLevel) who.append(el("span", "level", LEVELS[e.level] || e.level));
-      if (showHost) who.append(e.host);
+      who.append(e.host);
+      if (yours) who.append(el("span", "yours", "Yours"));
       li.append(who);
-      if (e.place) li.append(el("span", "where", e.place));
+      if (e.place) {
+        const where = el("span", "where");
+        const map = mapUrl(e);
+        where.append(map ? link(e.place, map) : e.place);
+        li.append(where);
+      }
       if (e.placeNote) li.append(el("span", e.place ? "note" : "where tbd", e.placeNote));
       if (!e.place && !e.placeNote) li.append(el("span", "where tbd", "Place not listed yet"));
       li.append(sourceLine(e.source));
       return li;
     }
+    function missingItem(level, text, source) {
+      const li = el("li");
+      li.append(el("span", "when tbd", "Not posted yet"));
+      const who = el("span", "who");
+      who.append(el("span", "level", LEVELS[level]));
+      li.append(who);
+      li.append(el("span", "where", text));
+      if (source) li.append(sourceLine(source));
+      return li;
+    }
     const byDate = (a, b) => a.date.localeCompare(b.date) || a.host.localeCompare(b.host);
+
+    function readPick() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PICK_KEY));
+        return typeof saved?.conference === "string" ? saved.conference : "";
+      } catch {
+        return "";
+      }
+    }
+    function savePick(conference) {
+      try {
+        localStorage.setItem(PICK_KEY, JSON.stringify({ conference, updatedAt: Date.now() }));
+        return true;
+      } catch {
+        return false;
+      }
+    }
 
     async function load() {
       const res = await fetch("/data/competitions.json", { cache: "no-cache" });
@@ -125,50 +219,169 @@
       if (data.about) document.getElementById("about").textContent = data.about;
 
       const events = data.events || [];
+      const conferences = data.conferences || [];
+      const unionOf = new Map(conferences.map((c) => [c.name, c.union]));
+      const pick = document.getElementById("pick");
+
+      // Which events are on the picked conference's schedule
+      function scheduleOf(name) {
+        if (!name) return [];
+        const union = unionOf.get(name);
+        return events.filter(
+          (e) =>
+            ((e.level === "area" || e.level === "conference") && e.host === name) ||
+            (e.level === "union" && e.host === union) ||
+            (e.level === "division" && (e.division || "NAD") === "NAD")
+        );
+      }
+
+      // Picker: every conference, grouped by union, whether or not it has posted dates
+      const unions = [...new Set(conferences.map((c) => c.union))].sort();
+      for (const union of unions) {
+        const group = document.createElement("optgroup");
+        group.label = union;
+        for (const c of conferences.filter((c) => c.union === union).sort((a, b) => a.name.localeCompare(b.name))) {
+          group.append(new Option(c.name, c.name));
+        }
+        pick.append(group);
+      }
+
+      // My schedule: one line per level, in order, saying so when a level has no date yet
+      function drawSchedule() {
+        const name = pick.value;
+        const list = document.getElementById("my-events");
+        list.textContent = "";
+        document.getElementById("schedule").hidden = !name;
+        document.getElementById("star-note").hidden = !name;
+        if (!name) return;
+        const mine = scheduleOf(name);
+        const pending = (data.notPostedYet || []).find((p) => p.host === name);
+        const missing = {
+          area: `${name} hasn\u2019t posted its area date yet.`,
+          conference: `${name} hasn\u2019t posted its conference date yet.`,
+          union: `The ${unionOf.get(name)} date hasn\u2019t been posted yet.`,
+          division: "The finals date hasn\u2019t been posted yet.",
+        };
+        for (const level of ORDER) {
+          const found = mine.filter((e) => e.level === level).sort(byDate);
+          if (found.length) found.forEach((e) => list.append(eventItem(e, { showLevel: true })));
+          else list.append(missingItem(level, missing[level], level === "area" || level === "conference" ? pending?.source : null));
+        }
+      }
+
+      // Calendar: a month grid for every month with a test; tap a date for its tests
+      function drawCalendar() {
+        const mine = new Set(scheduleOf(pick.value));
+        const byDay = new Map();
+        for (const e of events) for (const d of daysOf(e)) {
+          if (!byDay.has(d)) byDay.set(d, []);
+          byDay.get(d).push(e);
+        }
+        const months = [...new Set([...byDay.keys()].map((d) => d.slice(0, 7)))].sort();
+        const cal = document.getElementById("calendar");
+        cal.textContent = "";
+        const sunday = new Date(2027, 0, 3); // any Sunday, for the weekday names
+        for (const ym of months) {
+          const [y, m] = ym.split("-").map(Number);
+          const box = el("section", "month");
+          box.append(el("h3", null, `${MONTHS[m - 1]} ${y}`));
+          const grid = el("div", "grid");
+          for (let i = 0; i < 7; i++) {
+            const d = new Date(sunday);
+            d.setDate(sunday.getDate() + i);
+            grid.append(el("div", "dow", d.toLocaleDateString(undefined, { weekday: "short" })));
+          }
+          for (let i = 0; i < new Date(y, m - 1, 1).getDay(); i++) grid.append(el("div", "day empty"));
+          const info = el("div", "dayinfo");
+          const last = new Date(y, m, 0).getDate();
+          for (let n = 1; n <= last; n++) {
+            const iso = `${ym}-${String(n).padStart(2, "0")}`;
+            const list = (byDay.get(iso) || []).sort(byDate);
+            if (!list.length) {
+              const cell = el("div", "day");
+              cell.append(el("span", "n", String(n)));
+              grid.append(cell);
+              continue;
+            }
+            const yours = list.some((e) => mine.has(e));
+            const cell = el("button", `day has${yours ? " yours-day" : ""}`);
+            cell.type = "button";
+            cell.setAttribute("aria-pressed", "false");
+            cell.setAttribute("aria-label", `${fmt(iso, { weekday: "long", month: "long", day: "numeric" })}: ${list.length} test${list.length > 1 ? "s" : ""}${yours ? ", on your schedule" : ""}`);
+            cell.append(el("span", "n", String(n)));
+            cell.append(el("span", "count", String(list.length)));
+            const tags = el("span", "tags");
+            list.forEach((e) => tags.append(el("span", null, shortName(e))));
+            cell.append(tags);
+            cell.addEventListener("click", () => {
+              const wasOpen = cell.getAttribute("aria-pressed") === "true";
+              grid.querySelectorAll(".day.has").forEach((c) => c.setAttribute("aria-pressed", "false"));
+              info.textContent = "";
+              if (wasOpen) return;
+              cell.setAttribute("aria-pressed", "true");
+              info.append(el("h3", null, fmt(iso, { weekday: "long", month: "long", day: "numeric", year: "numeric" })));
+              const ul = el("ul", "events");
+              list.forEach((e) => ul.append(eventItem(e, { showLevel: true, yours: mine.has(e) })));
+              info.append(ul);
+            });
+            grid.append(cell);
+          }
+          box.append(grid, info);
+          cal.append(box);
+        }
+      }
+
       const finals = document.getElementById("finals");
       finals.textContent = "";
       events.filter((e) => e.level === "division").sort(byDate).forEach((e) => finals.append(eventItem(e)));
-
-      const unions = document.getElementById("unions");
-      events.filter((e) => e.level === "union").sort(byDate).forEach((e) => unions.append(eventItem(e)));
+      const unionList = document.getElementById("unions");
+      events.filter((e) => e.level === "union").sort(byDate).forEach((e) => unionList.append(eventItem(e)));
 
       const confs = new Map();
       for (const e of events.filter((e) => e.level === "area" || e.level === "conference")) {
-        if (!confs.has(e.host)) confs.set(e.host, { union: e.union, events: [] });
-        confs.get(e.host).events.push(e);
+        if (!confs.has(e.host)) confs.set(e.host, []);
+        confs.get(e.host).push(e);
       }
-      const names = [...confs.keys()].sort();
-      const pick = document.getElementById("pick");
       const box = document.getElementById("conferences");
-      for (const name of names) pick.append(new Option(name, name));
-      const unionEvent = (union) => events.find((e) => e.level === "union" && e.host === union);
-      const draw = () => {
-        box.textContent = "";
-        for (const name of names.filter((n) => !pick.value || n === pick.value)) {
-          const c = confs.get(name);
-          const card = el("section", "conference");
-          card.append(el("h3", null, name));
-          if (c.union) card.append(el("p", "union", c.union));
-          const list = el("ul", "events");
-          c.events.sort(byDate).forEach((e) => list.append(eventItem(e, { showHost: false, showLevel: true })));
-          const u = unionEvent(c.union);
-          if (u) list.append(eventItem(u, { showHost: true, showLevel: true }));
-          card.append(list);
-          box.append(card);
-        }
-      };
-      pick.addEventListener("change", draw);
-      draw();
+      for (const name of [...confs.keys()].sort()) {
+        const card = el("section", "conference");
+        card.append(el("h3", null, name));
+        card.append(el("p", "union", unionOf.get(name) || ""));
+        const list = el("ul", "events");
+        confs.get(name).sort(byDate).forEach((e) => list.append(eventItem(e, { showLevel: true })));
+        card.append(list);
+        box.append(card);
+      }
 
-      const pending = document.getElementById("pending");
+      const pendingList = document.getElementById("pending");
       for (const p of (data.notPostedYet || []).slice().sort((a, b) => a.host.localeCompare(b.host))) {
         const li = el("li");
         li.append(el("span", "when tbd", "Not posted"));
         li.append(el("span", "who", p.host));
         if (p.note) li.append(el("span", "where", p.note));
         li.append(sourceLine(p.source));
-        pending.append(li);
+        pendingList.append(li);
       }
+
+      const saved = readPick();
+      if (unionOf.has(saved)) pick.value = saved;
+      pick.addEventListener("change", () => {
+        if (!savePick(pick.value)) document.getElementById("saved-note").textContent = "This browser isn\u2019t letting the page remember your choice.";
+        drawSchedule();
+        drawCalendar();
+      });
+      // Another open tab picked a different conference
+      addEventListener("storage", (event) => {
+        if (event.key !== PICK_KEY) return;
+        const next = readPick();
+        if (next !== pick.value && (next === "" || unionOf.has(next))) {
+          pick.value = next;
+          drawSchedule();
+          drawCalendar();
+        }
+      });
+      drawSchedule();
+      drawCalendar();
     }
 
     load().then(render).catch(() => {

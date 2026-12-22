@@ -51,8 +51,14 @@ test("the data file is well formed and every source is watched", () => {
     assert.match(e.source, /^https:\/\//, `source of ${e.host}`);
     if (e.level === "area" || e.level === "conference") {
       assert.ok(data.events.some((u) => u.level === "union" && u.host === e.union), `union of ${e.host}`);
+      assert.ok(data.conferences.some((c) => c.name === e.host && c.union === e.union), `${e.host} is in the conference list`);
     }
+    if (e.level === "union") assert.ok(data.conferences.some((c) => c.union === e.host), `${e.host} is a union in the conference list`);
+    if (e.map === false || e.mapQuery) assert.ok(e.place, `${e.host} has a place for its map setting`);
   }
+  const names = data.conferences.map((c) => c.name);
+  assert.equal(new Set(names).size, names.length, "each conference is listed once");
+  for (const p of data.notPostedYet) assert.ok(data.conferences.some((c) => c.name === p.host && c.union === p.union), `${p.host} is in the conference list`);
   const sources = sourcesFrom(data);
   for (const e of [...data.events, ...data.notPostedYet]) assert.ok(sources.includes(e.source));
 });

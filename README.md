@@ -21,7 +21,10 @@ each tool repo as `assets/site-mark*.svg`.
 
 `dates.html` lists the season's PBE competition dates (area, conference, union and division finals),
 read from `data/competitions.json`. Each entry links to the conference, union or division page it came
-from. The **Check PBE competition dates** workflow runs every Monday (or by hand from the Actions tab):
+from, and each place links to Google Maps (`mapQuery` overrides the search; `map: false` turns it off).
+The "Find your conference" picker lists every NAD conference (the `conferences` list), with or without
+posted dates, and shows that conference's own schedule. The pick is kept in pbefocus.com's storage under
+`pbe-dates:conference:v1`, apart from the shared team list's keys. A calendar shows every test by date. The **Check PBE competition dates** workflow runs every Monday (or by hand from the Actions tab):
 `scripts/check-competition-sources.mjs` reads every source page, keeps the lines that look like dates,
 and compares them with last week's (`data/competition-sources-state.json`). When something changed it
 opens or updates a pull request on the `competition-check` branch with what changed. Update
