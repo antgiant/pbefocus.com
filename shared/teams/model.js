@@ -103,7 +103,8 @@ function cleanSlot(slot, index) {
   return {
     number: cleanInt(slot?.number, 1, 99, index + 1),
     alternate: slot?.alternate === true,
-    // A roster slot is "Player 3", never a person's name, so slots carry no text at all
+    // The member's name, kept on the coach's own devices and folder. Kid links leave it out (withoutNames)
+    name: slot?.name == null ? null : cleanName(slot.name, "") || null,
     blockIds: (Array.isArray(slot?.blockIds) ? slot.blockIds : []).map(cleanId).filter(Boolean).slice(0, 3),
   };
 }
@@ -125,7 +126,7 @@ function cleanTeam(team) {
   };
 }
 
-function cleanSelection(selection) {
+export function cleanSelection(selection) {
   if (!selection || typeof selection !== "object") return emptySelection(0);
   return {
     seasonId: cleanId(selection.seasonId),
@@ -315,6 +316,12 @@ export function describeRanges(ranges, bookName = (id) => id.replace(/^\d+-/, ""
   return ranges
     .map((r) => `${bookName(r.book)} ${r.chapter === 0 ? "commentary" : r.chapter}${r.from != null ? `:${r.from}-${r.to}` : ""}`)
     .join("; ");
+}
+
+// For anything a Pathfinder receives (a Coach kid link): the same setup with every member name removed
+export function withoutNames(state) {
+  const s = normalize(state);
+  return { ...s, teams: s.teams.map((t) => ({ ...t, slots: t.slots.map((slot) => ({ ...slot, name: null })) })) };
 }
 
 // --- Share links: the whole setup packed after "#teams=" so it never reaches a server ---

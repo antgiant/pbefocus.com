@@ -31,14 +31,14 @@ test("blocks need a known season and valid ranges", () => {
   assert.deepEqual(s.blocks[0].ranges, [{ book: "41-mark", chapter: 1 }, { book: "41-mark", chapter: 2, from: 9, to: 9 }]);
 });
 
-test("teams keep at most 6 members and 2 alternates, and no names on slots", () => {
-  const slots = Array.from({ length: 9 }, (_, i) => ({ number: i + 1, label: "Jane Doe" })).concat(
+test("teams keep at most 6 members and 2 alternates, with names", () => {
+  const slots = Array.from({ length: 9 }, (_, i) => ({ number: i + 1, name: "Jane Doe" })).concat(
     Array.from({ length: 4 }, (_, i) => ({ number: 20 + i, alternate: true }))
   );
   const s = putTeam(emptyState(), { name: "T", slots }, 5);
   assert.equal(s.teams[0].slots.filter((x) => !x.alternate).length, 6);
   assert.equal(s.teams[0].slots.filter((x) => x.alternate).length, 2);
-  assert.ok(!JSON.stringify(s).includes("Jane"));
+  assert.equal(s.teams[0].slots[0].name, "Jane Doe");
 });
 
 test("merge keeps the newer copy of each item", () => {
