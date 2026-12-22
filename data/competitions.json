@@ -111,10 +111,15 @@
   ],
   "watchAlso": ["https://ks-ne.club/pathfinder-club/pbe/", "https://www.midamericaadventist.org/church-and-youth-ministries/maucpbe/"],
   "notPostedYet": [
+    {"host": "British Columbia Conference", "union": "Seventh-day Adventist Church in Canada (SDACC)", "note": "PBE page has no dates yet.", "source": "https://bcyouth.com/pbe/"},
     {"host": "Dakota Conference", "union": "Mid-America Union", "note": "Page still shows the 2026 season.", "source": "https://dakotaadventist.org/ministries/pathfinder-ministries/pbe/"},
     {"host": "Greater New York Conference", "union": "Atlantic Union", "note": "Page still shows the 2026 season.", "source": "https://gnycyouth.com/pathfinders/bible-experience/"},
+    {"host": "Idaho Conference", "union": "North Pacific Union", "note": "Page still shows the 2026 season.", "source": "https://idahoadventist.org/departments/Pathfinders/"},
+    {"host": "Illinois Conference", "union": "Lake Union", "note": "Pathfinder page has no dates yet.", "source": "https://illinoisconference.adventistchurch.org/departments/youthyoung-adults/club-ministies/pathfinders"},
     {"host": "Ontario Conference", "union": "Seventh-day Adventist Church in Canada (SDACC)", "note": "Page lists 2026 and earlier.", "source": "https://ontariopathfinders.ca/events/pathfinder-bible-experience/"},
+    {"host": "Rocky Mountain Conference", "union": "Mid-America Union", "note": "Club calendar lists no PBE dates yet.", "source": "https://www.rmcap.org/?page_id=317"},
     {"host": "South Atlantic Conference", "union": "Southern Union", "note": "Page still shows the 2025 season.", "source": "https://www.sacyouthministries.org/pathfinder/pathfinders-bible-experience-pbe"},
+    {"host": "Southern California Conference", "union": "Pacific Union", "note": "Pathfinder page has no dates yet.", "source": "https://scc.adventist.org/departments-ministries/youth-ministries/pathfinders/"},
     {"host": "Texas Conference", "union": "Southwestern Union", "note": "Page still shows the 2026 season.", "source": "https://www.texaspathfinders.org/bible-experience"}
   ]
 }

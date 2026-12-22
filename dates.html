@@ -67,7 +67,6 @@
     <section class="mine" aria-labelledby="pick-label">
       <h2 id="pick-label"><label for="pick">Find your conference</label></h2>
       <select id="pick"><option value="">Choose your conference</option></select>
-      <p class="muted" id="saved-note">Your choice is remembered on this device for every PBEfocus.com page.</p>
       <div id="schedule" hidden>
         <h2>My schedule</h2>
         <ul class="events" id="my-events"></ul>
@@ -321,7 +320,7 @@
       const saved = readPick();
       if (unionOf.has(saved)) pick.value = saved;
       pick.addEventListener("change", () => {
-        if (!savePick(pick.value)) document.getElementById("saved-note").textContent = "This browser isn\u2019t letting the page remember your choice.";
+        savePick(pick.value);
         drawSchedule();
         drawCalendar();
       });
