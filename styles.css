@@ -638,7 +638,8 @@ h2 span {
   }
 }
 
-/* Competition dates: a featured row at the top of the Official PBE Resources card, with a
+/* Competition dates: a featured row at the top of the Official PBE Resources card, above its heading
+   (the dates page is not an official resource itself), with a
    calendar-and-star icon (drawn inline so it follows the theme), and the same icon in the footer. */
 .dates-icon { flex: none; display: block; }
 .dates-icon .cal-ink { fill: var(--teal); }
@@ -650,7 +651,7 @@ h2 span {
   display: flex;
   align-items: center;
   gap: 1rem;
-  margin-top: 1rem;
+  margin: 0 0 1.1rem;
   padding: 0.85rem 1rem;
   border: 1px solid var(--line);
   border-radius: 10px;
