@@ -16,3 +16,17 @@ sibling checkouts, and `node scripts/sync-brand.mjs --check` to see whether any 
 
 Per-site marks live in `assets/marks/` (used on the home page cards); the same artwork ships in
 each tool repo as `assets/site-mark*.svg`.
+
+## Competition dates
+
+`dates.html` lists the season's PBE competition dates (area, conference, union and division finals),
+read from `data/competitions.json`. Each entry links to the conference, union or division page it came
+from. The **Check PBE competition dates** workflow runs every Monday (or by hand from the Actions tab):
+`scripts/check-competition-sources.mjs` reads every source page, keeps the lines that look like dates,
+and compares them with last week's (`data/competition-sources-state.json`). When something changed it
+opens or updates a pull request on the `competition-check` branch with what changed. Update
+`data/competitions.json` on that branch to match, then merge to put it live. The workflow never edits
+the dates itself.
+
+If the repository doesn't allow Actions to open pull requests (Settings > Actions > General >
+"Allow GitHub Actions to create and approve pull requests"), it opens an issue with the same report instead.

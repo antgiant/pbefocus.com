@@ -14,3 +14,6 @@ blob-report/
 # Local screenshot smoke-test output
 tmp-*.png
 tmp-*.jpg
+
+# Local output of scripts/check-competition-sources.mjs
+competition-report.md
