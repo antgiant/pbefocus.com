@@ -637,3 +637,77 @@ h2 span {
     font-size: 0.88rem;
   }
 }
+
+/* Competition dates: a featured row at the top of the Official PBE Resources card, with a
+   calendar-and-star icon (drawn inline so it follows the theme), and the same icon in the footer. */
+.dates-icon { flex: none; display: block; }
+.dates-icon .cal-ink { fill: var(--teal); }
+.dates-icon .cal-paper { fill: #fff; }
+.dates-icon .cal-edge { stroke: var(--teal); }
+.dates-icon .cal-ring { stroke: #fff; }
+
+.dates-feature {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--teal-wash);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.dates-feature:hover,
+.dates-feature:focus-visible {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.dates-feature-text {
+  display: grid;
+  gap: 0.15rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.dates-feature-text strong {
+  color: var(--teal-dark);
+  font-size: 1.2rem;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.dates-feature-text span {
+  color: #132b32;
+  font-size: 0.98rem;
+}
+
+.dates-feature-arrow {
+  flex: none;
+  fill: none;
+  stroke: var(--teal);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dates-footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+@media (prefers-color-scheme: dark) {
+  .dates-icon .cal-paper { fill: #0a1921; }
+  .dates-icon .cal-ring { stroke: #0a1921; }
+  .dates-feature-text span { color: #a0d8ef; }
+}
+
+@media (max-width: 640px) {
+  .dates-icon:not(.dates-icon-small) { width: 44px; height: 44px; }
+  .dates-feature-text strong { font-size: 1.05rem; }
+  .dates-feature-text span { font-size: 0.88rem; }
+}
