@@ -27,8 +27,9 @@ posted dates, and shows that conference's own schedule. The pick is kept in pbef
 `pbe-dates:conference:v1`, apart from the shared team list's keys. A calendar shows every test by date. The **Check PBE competition dates** workflow runs every Monday (or by hand from the Actions tab):
 `scripts/check-competition-sources.mjs` reads every source page, keeps the lines that look like dates,
 and compares them with last week's (`data/competition-sources-state.json`). It also follows calendar
-PDFs the page links to (read with `pdftotext`, or OCR with `tesseract` when the PDF is a picture, as
-Florida's is), embedded Google Calendars and `.ics` links, and keeps their PBE lines. When something changed it
+PDFs and calendar pictures the page links to (read with `pdftotext`, or OCR with `tesseract` for
+pictures and picture-only PDFs, like Florida's and Upper Columbia's calendars), embedded Google
+Calendars and `.ics` links, and keeps their PBE lines. When something changed it
 opens or updates a pull request on the `competition-check` branch with what changed. Update
 `data/competitions.json` on that branch to match, then merge to put it live. The workflow never edits
 the dates itself.

@@ -60,20 +60,25 @@ test("icsLines keeps PBE events with their date and place", () => {
 test("linkedSources finds embedded Google Calendars, calendar links and calendar PDFs", () => {
   const html = `<iframe src="https://calendar.google.com/calendar/embed?src=abc%40group.calendar.google.com&amp;ctz=America%2FLos_Angeles"></iframe>
     <a href="/docs/pathfinder-adventurer-calendar-2026-2027.pdf">Download</a> <a href="/menu.pdf">Lunch menu</a>
-    <a href="/forms/x.pdf"><span>PBE dates</span></a> <a href="webcal://example.org/club.ics">Subscribe</a>`;
+    <a href="/forms/x.pdf"><span>PBE dates</span></a> <a href="webcal://example.org/club.ics">Subscribe</a>
+    <a href="https://cdn.example.org/Club_Ministries_Calendar_2026_27.jpg">Download</a> <a href="/team.jpg">Our team</a>`;
   assert.deepEqual(linkedSources(html, "https://floridaconference.com/pathfinder-adventurer-calendar/"), [
     { kind: "calendar", url: "https://calendar.google.com/calendar/ical/abc%40group.calendar.google.com/public/basic.ics" },
     { kind: "pdf", url: "https://floridaconference.com/docs/pathfinder-adventurer-calendar-2026-2027.pdf" },
     { kind: "pdf", url: "https://floridaconference.com/forms/x.pdf" },
     { kind: "calendar", url: "https://example.org/club.ics" },
   ]);
+  assert.deepEqual(linkedSources(`<a href="https://cdn.example.org/Club_Ministries_Calendar_2026_27.jpg">Download</a> <a href="/team.jpg">Our team</a>`, "https://example.org/"), [
+    { kind: "image", url: "https://cdn.example.org/Club_Ministries_Calendar_2026_27.jpg" },
+  ]);
 });
 
-test("kindOf tells pages, PDFs and calendars apart", () => {
+test("kindOf tells pages, PDFs, pictures and calendars apart", () => {
   assert.equal(kindOf("application/octet-stream", Buffer.from("%PDF-1.7 ...")), "pdf");
   assert.equal(kindOf("text/plain", Buffer.from("BEGIN:VCALENDAR")), "calendar");
   assert.equal(kindOf("text/html; charset=utf-8", Buffer.from("<!doctype html>")), "html");
-  assert.equal(kindOf("image/png", Buffer.from("\x89PNG")), null);
+  assert.equal(kindOf("image/png", Buffer.from("\x89PNG")), "image");
+  assert.equal(kindOf("image/gif", Buffer.from("GIF89a")), null);
 });
 
 let haveOcr = true;

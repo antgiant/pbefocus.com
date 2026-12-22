@@ -6,6 +6,7 @@
 //   - calendar PDFs linked from the page (by a link name or file name about calendars, dates or PBE).
 //     Their text is read with pdftotext; a PDF that is only a picture is read with OCR (tesseract,
 //     in its "one column of lines" mode, which keeps each day number on the line with its event).
+//   - calendar pictures linked from the page (.jpg, .png, .webp), read with OCR.
 //   - Google Calendars embedded in the page, and .ics calendar links, read as calendar data.
 // From PDFs and calendars it keeps the PBE lines (with a few lines after each, where the sites are).
 // Then it compares everything with what it saw last time (data/competition-sources-state.json).
@@ -110,7 +111,10 @@ export function icsLines(text) {
   return unique(out.sort());
 }
 
-/** What a page points to that may hold its dates: Google Calendar embeds, .ics links, calendar PDFs. */
+const CALENDARISH = /calendar|schedule|dates|pbe|bible.?experience/i;
+
+/** What a page points to that may hold its dates: Google Calendar embeds, .ics links, and calendar
+ *  PDFs and pictures (a link whose address or words are about a calendar, schedule, dates or PBE). */
 export function linkedSources(html, base) {
   const found = [];
   const add = (kind, url) => {
@@ -132,9 +136,23 @@ export function linkedSources(html, base) {
     const href = m[1];
     const label = m[2].replace(/<[^>]+>/g, " ");
     if (/^webcal:|\.ics(\?|#|$)/i.test(href)) add("calendar", href);
-    else if (/\.pdf(\?|#|$)/i.test(href) && /calendar|schedule|dates|pbe|bible.?experience/i.test(`${href} ${label}`)) add("pdf", href);
+    else if (/\.pdf(\?|#|$)/i.test(href) && CALENDARISH.test(`${href} ${label}`)) add("pdf", href);
+    else if (/\.(jpe?g|png|webp)(\?|#|$)/i.test(href) && CALENDARISH.test(`${href} ${label}`)) add("image", href);
   }
   return found.slice(0, MAX_LINKED);
+}
+
+/** A picture's text, read with OCR. */
+export async function imageLines(bytes, { exec = run } = {}) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "pbe-img-"));
+  try {
+    const file = path.join(dir, "in.img");
+    await fs.writeFile(file, bytes);
+    const { stdout } = await exec("tesseract", [file, "stdout", "--psm", "4"], { maxBuffer: 20_000_000 });
+    return textToLines(stdout);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 }
 
 /** A PDF's text; when it has none (a scanned or designed picture), its pages read with OCR. */
@@ -210,7 +228,7 @@ export function report(results, today) {
   out.push(
     `${changed.length} page(s) changed, ${fresh.length} checked for the first time, ${errors.length} could not be read, out of ${results.length}.`,
     "",
-    "Lines marked [pdf ...] or [calendar ...] come from a calendar PDF or calendar that the page links to. PDFs that are pictures are read with OCR, so check those lines against the PDF itself.",
+    "Lines marked [pdf ...], [image ...] or [calendar ...] come from a calendar PDF, picture or calendar that the page links to. Pictures, and PDFs that are pictures, are read with OCR, so check those lines against the file itself.",
     "",
     "Before merging, update `data/competitions.json` on this branch to match what the pages now say, and set `checked` to today. Merging puts the dates page live.",
     ""
@@ -242,6 +260,7 @@ export function kindOf(type, bytes) {
   const head = Buffer.from(bytes.subarray(0, 16)).toString("latin1");
   if (/pdf/i.test(type) || head.startsWith("%PDF-")) return "pdf";
   if (/calendar/i.test(type) || head.startsWith("BEGIN:VCALENDAR")) return "calendar";
+  if (/^image\/(jpe?g|png|webp)/i.test(type)) return "image";
   if (/html|text/i.test(type)) return "html";
   return null;
 }
@@ -254,7 +273,7 @@ async function download(url) {
     if (bytes.length > MAX_BYTES) return { error: "file too large" };
     const type = res.headers.get("content-type") || "";
     const kind = kindOf(type, bytes);
-    if (!kind) return { error: `not a page, PDF or calendar (${type || "unknown type"})` };
+    if (!kind) return { error: `not a page, PDF, picture or calendar (${type || "unknown type"})` };
     return { kind, bytes };
   } catch (err) {
     return { error: err.name === "TimeoutError" ? "timed out" : String(err.message || err) };
@@ -270,6 +289,7 @@ const shortUrl = (url) => {
 async function linesOf(kind, bytes) {
   if (kind === "pdf") return pbeLines(await pdfLines(bytes));
   if (kind === "calendar") return icsLines(bytes.toString("utf8"));
+  if (kind === "image") return pbeLines(await imageLines(bytes));
   return dateLines(htmlToLines(bytes.toString("utf8")));
 }
 
