@@ -1,59 +1,164 @@
 #!/usr/bin/env node
 // Weekly check of the pages that data/competitions.json gets its PBE competition dates from.
-// It reads each source page, keeps the lines that look like dates (a month and a day), and compares
-// them with the lines it saw last time (data/competition-sources-state.json). It never edits the
-// dates themselves: it writes a report of what changed so a person can update data/competitions.json
-// before anything goes live.
+//
+// For each source page it keeps the lines that look like dates (a month and a day). It also follows
+// what the page points to, because many conferences post their dates somewhere else:
+//   - calendar PDFs linked from the page (by a link name or file name about calendars, dates or PBE).
+//     Their text is read with pdftotext; a PDF that is only a picture is read with OCR (tesseract,
+//     in its "one column of lines" mode, which keeps each day number on the line with its event).
+//   - Google Calendars embedded in the page, and .ics calendar links, read as calendar data.
+// From PDFs and calendars it keeps the PBE lines (with a few lines after each, where the sites are).
+// Then it compares everything with what it saw last time (data/competition-sources-state.json).
+//
+// It never edits the dates themselves: it writes a report of what changed so a person can update
+// data/competitions.json before anything goes live.
 //
 //   node scripts/check-competition-sources.mjs                 check every source, update the state file,
 //                                                              write the report to competition-report.md
 //   node scripts/check-competition-sources.mjs --report FILE   write the report somewhere else
 //
+// PDFs need poppler-utils (pdftotext, pdftoppm) and tesseract-ocr installed; the workflow installs them.
 // Exit code is 0 whether or not anything changed; the workflow decides from the report what to do.
 import { promises as fs } from "node:fs";
 import { createHash } from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+const run = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DATA = path.join(root, "data", "competitions.json");
 const STATE = path.join(root, "data", "competition-sources-state.json");
 const USER_AGENT = "pbefocus.com competition date checker (+https://pbefocus.com/dates.html)";
+const MAX_LINKED = 4; // PDFs and calendars followed from one page
+const MAX_BYTES = 25_000_000;
+const PBE = /\bPBE\b|bible\s+experience/i;
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "-", mdash: "-", rsquo: "'", lsquo: "'", rdquo: '"', ldquo: '"', hellip: "..." };
-
-/** Page HTML to plain text lines, one per block (paragraph, list item, table cell, heading). */
-export function htmlToLines(html) {
-  const text = String(html)
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<(br|hr)\b[^>]*>/gi, "\n")
-    .replace(/<\/?(p|div|li|ul|ol|tr|td|th|table|section|article|header|footer|h[1-6]|dt|dd|blockquote)\b[^>]*>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
+const decode = (text) =>
+  text
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
     .replace(/&([a-z]+);/gi, (m, name) => ENTITIES[name.toLowerCase()] ?? m);
-  return text
-    .split("\n")
+
+/** Page HTML to plain text lines, one per block (paragraph, list item, table cell, heading). */
+export function htmlToLines(html) {
+  const text = decode(
+    String(html)
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<(br|hr)\b[^>]*>/gi, "\n")
+      .replace(/<\/?(p|div|li|ul|ol|tr|td|th|table|section|article|header|footer|h[1-6]|dt|dd|blockquote)\b[^>]*>/gi, "\n")
+      .replace(/<[^>]+>/g, " ")
+  );
+  return textToLines(text);
+}
+
+export const textToLines = (text) =>
+  String(text)
+    .split(/\r?\n/)
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter(Boolean);
-}
 
 const MONTH_DAY = /\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)\.?\s+\d{1,2}\b/i;
 const NUMERIC_DATE = /\b\d{1,2}\/\d{1,2}\/(20)?2\d\b/;
 
+const cut = (line) => (line.length > 240 ? line.slice(0, 237) + "..." : line);
+function unique(lines) {
+  const seen = new Set();
+  return lines.filter((l) => (seen.has(l) ? false : seen.add(l)));
+}
+
 /** The lines that look like dates, with long lines cut down, duplicates dropped, order kept. */
 export function dateLines(lines) {
-  const seen = new Set();
+  return unique(lines.filter((line) => MONTH_DAY.test(line) || NUMERIC_DATE.test(line)).map(cut));
+}
+
+const MONTH_HEADING = /^(january|february|march|april|may|june|july|august|september|october|november|december)\s+20\d\d\b/i;
+
+/** For PDFs and calendars: each line about PBE, with the few lines after it (where sites are listed)
+ *  and the month heading above it, since calendar PDFs often give only the day number. */
+export function pbeLines(lines, after = 4) {
+  const keep = new Set();
+  let heading = -1;
+  lines.forEach((line, i) => {
+    if (MONTH_HEADING.test(line)) heading = i;
+    if (!PBE.test(line)) return;
+    if (heading >= 0) keep.add(heading);
+    for (let j = i; j <= Math.min(lines.length - 1, i + after); j++) keep.add(j);
+  });
+  return unique([...keep].sort((a, b) => a - b).map((i) => cut(lines[i])));
+}
+
+/** Calendar data (.ics) to one line per PBE event: "2027-01-30 | summary | location". */
+export function icsLines(text) {
+  const unfolded = String(text).replace(/\r?\n[ \t]/g, "");
   const out = [];
-  for (const line of lines) {
-    if (!MONTH_DAY.test(line) && !NUMERIC_DATE.test(line)) continue;
-    const short = line.length > 240 ? line.slice(0, 237) + "..." : line;
-    if (seen.has(short)) continue;
-    seen.add(short);
-    out.push(short);
+  for (const block of unfolded.split(/BEGIN:VEVENT/).slice(1)) {
+    const body = block.split(/END:VEVENT/)[0];
+    const field = (name) => {
+      const m = body.match(new RegExp(`^${name}(?:;[^:\\r\\n]*)?:(.*)$`, "m"));
+      return m ? m[1].replace(/\\n/gi, " ").replace(/\\([,;\\])/g, "$1").trim() : "";
+    };
+    const summary = field("SUMMARY");
+    if (!PBE.test(`${summary} ${field("DESCRIPTION")}`)) continue;
+    const start = field("DTSTART").replace(/^(\d{4})(\d{2})(\d{2}).*$/, "$1-$2-$3");
+    out.push(cut([start, summary, field("LOCATION")].filter(Boolean).join(" | ")));
   }
-  return out;
+  return unique(out.sort());
+}
+
+/** What a page points to that may hold its dates: Google Calendar embeds, .ics links, calendar PDFs. */
+export function linkedSources(html, base) {
+  const found = [];
+  const add = (kind, url) => {
+    try {
+      const u = new URL(decode(url), base);
+      const href = u.protocol === "webcal:" ? "https:" + u.href.slice("webcal:".length) : u.href;
+      if (!/^https?:/.test(href)) return;
+      if (!found.some((f) => f.url === href)) found.push({ kind, url: href });
+    } catch {
+      // not a usable address
+    }
+  };
+  const page = String(html);
+  for (const m of page.matchAll(/calendar\.google\.com\/calendar\/(?:u\/\d+\/)?embed\?([^"'\s<>]+)/gi)) {
+    const params = new URLSearchParams(decode(m[1]));
+    for (const id of params.getAll("src")) add("calendar", `https://calendar.google.com/calendar/ical/${encodeURIComponent(id)}/public/basic.ics`);
+  }
+  for (const m of page.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    const href = m[1];
+    const label = m[2].replace(/<[^>]+>/g, " ");
+    if (/^webcal:|\.ics(\?|#|$)/i.test(href)) add("calendar", href);
+    else if (/\.pdf(\?|#|$)/i.test(href) && /calendar|schedule|dates|pbe|bible.?experience/i.test(`${href} ${label}`)) add("pdf", href);
+  }
+  return found.slice(0, MAX_LINKED);
+}
+
+/** A PDF's text; when it has none (a scanned or designed picture), its pages read with OCR. */
+export async function pdfLines(bytes, { exec = run } = {}) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "pbe-pdf-"));
+  try {
+    const file = path.join(dir, "in.pdf");
+    await fs.writeFile(file, bytes);
+    const { stdout } = await exec("pdftotext", ["-layout", file, "-"], { maxBuffer: 20_000_000 });
+    let text = stdout;
+    if (text.replace(/\s/g, "").length < 40) {
+      await exec("pdftoppm", ["-r", "300", "-png", "-l", "12", file, path.join(dir, "page")]);
+      const pages = (await fs.readdir(dir)).filter((f) => f.startsWith("page") && f.endsWith(".png")).sort();
+      const parts = [];
+      for (const page of pages) {
+        const { stdout: ocr } = await exec("tesseract", [path.join(dir, page), "stdout", "--psm", "4"], { maxBuffer: 20_000_000 });
+        parts.push(ocr);
+      }
+      text = parts.join("\n");
+    }
+    return textToLines(text);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 }
 
 export const hashLines = (lines) => createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 16);
@@ -74,18 +179,19 @@ export function lineDiff(before, after) {
   return { added: after.filter((l) => !a.has(l)), removed: before.filter((l) => !b.has(l)) };
 }
 
-/** Compare one check against the last state; returns the new state entry and what to report. */
+/** Compare one check ({ lines } or { error }) against the last state; returns the new state entry and what to report. */
 export function compare(url, previous, result, today) {
   if (result.error) {
     const failures = (previous?.failures || 0) + 1;
     return { entry: { ...(previous || {}), failures, lastError: result.error }, kind: "error", url, error: result.error, failures };
   }
-  const lines = dateLines(htmlToLines(result.html));
+  const lines = result.lines;
   const hash = hashLines(lines);
   const entry = { hash, checked: today, failures: 0, lines };
-  if (!previous || !previous.hash) return { entry, kind: "new", url, lines };
-  if (previous.hash === hash) return { entry: { ...entry, changed: previous.changed }, kind: "same", url };
-  return { entry: { ...entry, changed: today }, kind: "changed", url, ...lineDiff(previous.lines || [], lines) };
+  const notes = result.notes || [];
+  if (!previous || !previous.hash) return { entry, kind: "new", url, lines, notes };
+  if (previous.hash === hash) return { entry: { ...entry, changed: previous.changed }, kind: "same", url, notes };
+  return { entry: { ...entry, changed: today }, kind: "changed", url, notes, ...lineDiff(previous.lines || [], lines) };
 }
 
 const quote = (line) => "    " + line.replace(/[<>]/g, (c) => (c === "<" ? "&lt;" : "&gt;"));
@@ -95,6 +201,7 @@ export function report(results, today) {
   const changed = results.filter((r) => r.kind === "changed");
   const fresh = results.filter((r) => r.kind === "new");
   const errors = results.filter((r) => r.kind === "error");
+  const notes = results.filter((r) => r.notes?.length);
   const out = [`# PBE competition date check, ${today}`, ""];
   if (!changed.length && !fresh.length && !errors.length) {
     out.push(`No changes on the ${results.length} source pages.`);
@@ -103,36 +210,96 @@ export function report(results, today) {
   out.push(
     `${changed.length} page(s) changed, ${fresh.length} checked for the first time, ${errors.length} could not be read, out of ${results.length}.`,
     "",
+    "Lines marked [pdf ...] or [calendar ...] come from a calendar PDF or calendar that the page links to. PDFs that are pictures are read with OCR, so check those lines against the PDF itself.",
+    "",
     "Before merging, update `data/competitions.json` on this branch to match what the pages now say, and set `checked` to today. Merging puts the dates page live.",
     ""
   );
   for (const r of changed) {
     out.push(`## Changed: ${r.url}`, "");
-    if (r.added.length) out.push("New date lines:", "", ...r.added.map(quote), "");
+    if (r.added.length) out.push("New lines:", "", ...r.added.map(quote), "");
     if (r.removed.length) out.push("Lines that are gone:", "", ...r.removed.map(quote), "");
   }
   for (const r of fresh) {
     out.push(`## First check: ${r.url}`, "");
-    out.push(...(r.lines.length ? r.lines.slice(0, 40).map(quote) : ["    (no date lines found)"]), "");
+    out.push(...(r.lines.length ? r.lines.slice(0, 60).map(quote) : ["    (no date lines found)"]), "");
   }
   if (errors.length) {
     out.push("## Could not read", "");
     for (const r of errors) out.push(`- ${r.url}: ${r.error}${r.failures > 1 ? ` (${r.failures} checks in a row)` : ""}`);
     out.push("");
   }
+  if (notes.length) {
+    out.push("## Linked files that could not be read", "");
+    for (const r of notes) for (const n of r.notes) out.push(`- ${r.url}: ${n}`);
+    out.push("");
+  }
   return { text: out.join("\n") + "\n", needsReview: true };
 }
 
-async function fetchPage(url) {
+/** Which kind of file a download is, from its type header or its first bytes. */
+export function kindOf(type, bytes) {
+  const head = Buffer.from(bytes.subarray(0, 16)).toString("latin1");
+  if (/pdf/i.test(type) || head.startsWith("%PDF-")) return "pdf";
+  if (/calendar/i.test(type) || head.startsWith("BEGIN:VCALENDAR")) return "calendar";
+  if (/html|text/i.test(type)) return "html";
+  return null;
+}
+
+async function download(url) {
   try {
-    const res = await fetch(url, { headers: { "user-agent": USER_AGENT, accept: "text/html" }, redirect: "follow", signal: AbortSignal.timeout(30000) });
+    const res = await fetch(url, { headers: { "user-agent": USER_AGENT }, redirect: "follow", signal: AbortSignal.timeout(45000) });
     if (!res.ok) return { error: `HTTP ${res.status}` };
+    const bytes = Buffer.from(await res.arrayBuffer());
+    if (bytes.length > MAX_BYTES) return { error: "file too large" };
     const type = res.headers.get("content-type") || "";
-    if (!/html|text/i.test(type)) return { error: `not a web page (${type || "unknown type"})` };
-    return { html: await res.text() };
+    const kind = kindOf(type, bytes);
+    if (!kind) return { error: `not a page, PDF or calendar (${type || "unknown type"})` };
+    return { kind, bytes };
   } catch (err) {
     return { error: err.name === "TimeoutError" ? "timed out" : String(err.message || err) };
   }
+}
+
+const shortUrl = (url) => {
+  const u = new URL(url);
+  const name = u.pathname.split("/").filter(Boolean).pop() || "";
+  return u.hostname.replace(/^www\./, "") + "/" + name;
+};
+
+async function linesOf(kind, bytes) {
+  if (kind === "pdf") return pbeLines(await pdfLines(bytes));
+  if (kind === "calendar") return icsLines(bytes.toString("utf8"));
+  return dateLines(htmlToLines(bytes.toString("utf8")));
+}
+
+/** Everything one source holds: its own date lines, plus those of the PDFs and calendars it points to. */
+async function collect(url) {
+  const got = await download(url);
+  if (got.error) return got;
+  const notes = [];
+  let lines;
+  try {
+    lines = await linesOf(got.kind, got.bytes);
+  } catch (err) {
+    return { error: `could not read the ${got.kind}: ${err.message || err}` };
+  }
+  if (got.kind === "html") {
+    for (const linked of linkedSources(got.bytes.toString("utf8"), url)) {
+      const more = await download(linked.url);
+      if (more.error) {
+        notes.push(`${linked.url}: ${more.error}`);
+        continue;
+      }
+      try {
+        const tag = `[${more.kind} ${shortUrl(linked.url)}]`;
+        lines.push(...(await linesOf(more.kind, more.bytes)).map((l) => `${tag} ${l}`));
+      } catch (err) {
+        notes.push(`${linked.url}: could not read the ${more.kind} (${err.message || err})`);
+      }
+    }
+  }
+  return { lines, notes };
 }
 
 async function main() {
@@ -144,8 +311,7 @@ async function main() {
   const results = [];
   const pages = {};
   for (const url of sourcesFrom(data)) {
-    const result = await fetchPage(url);
-    const r = compare(url, state.pages?.[url], result, today);
+    const r = compare(url, state.pages?.[url], await collect(url), today);
     pages[url] = r.entry;
     results.push(r);
     console.log(`${r.kind.padEnd(7)} ${url}${r.error ? `  (${r.error})` : ""}`);

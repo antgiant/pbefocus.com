@@ -1,7 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { htmlToLines, dateLines, sourcesFrom, compare, report } from "../scripts/check-competition-sources.mjs";
+import { execFileSync } from "node:child_process";
+import {
+  htmlToLines,
+  dateLines,
+  pbeLines,
+  icsLines,
+  linkedSources,
+  kindOf,
+  pdfLines,
+  sourcesFrom,
+  compare,
+  report,
+} from "../scripts/check-competition-sources.mjs";
 
 const page = `<html><head><style>p{}</style><script>var d="Jan 1";</script></head><body>
 <h2>2027 Dates</h2><ul><li>Area Level: January 16, 2027</li><li>Conference &ndash; Feb. 13 at Kirkland SDA</li></ul>
@@ -21,17 +33,62 @@ test("dateLines keeps only lines with a month and day", () => {
 });
 
 test("compare reports first checks, changes, sameness and errors", () => {
-  const first = compare("u", undefined, { html: page }, "2026-12-22");
+  const lines = (html) => ({ lines: dateLines(htmlToLines(html)) });
+  const first = compare("u", undefined, lines(page), "2026-12-22");
   assert.equal(first.kind, "new");
-  const same = compare("u", first.entry, { html: page + "<p>no dates here</p>" }, "2026-12-29");
+  const same = compare("u", first.entry, lines(page + "<p>no dates here</p>"), "2026-12-29");
   assert.equal(same.kind, "same");
-  const changed = compare("u", first.entry, { html: page.replace("January 16", "January 23") }, "2027-01-05");
+  const changed = compare("u", first.entry, lines(page.replace("January 16", "January 23")), "2027-01-05");
   assert.equal(changed.kind, "changed");
   assert.deepEqual(changed.added, ["Area Level: January 23, 2027"]);
   assert.deepEqual(changed.removed, ["Area Level: January 16, 2027"]);
   const failed = compare("u", changed.entry, { error: "HTTP 503" }, "2027-01-12");
   assert.equal(failed.kind, "error");
   assert.equal(failed.entry.hash, changed.entry.hash, "a failed read keeps the last good lines");
+});
+
+test("pbeLines keeps PBE lines, the sites under them and the month above", () => {
+  const lines = ["JANUARY 2027", "24 West Council Meeting", "30 Area Level PBE", "South Zone C (Miami Temple)", "Central (Orlando Filipino)", "FEBRUARY 2027", "1 Club of the Year deadline", "2 Drill training", "3 Camporee", "4 Fun day", "5 Retreat", "27 State Level PBE (FLEC)"];
+  assert.deepEqual(pbeLines(lines, 2), ["JANUARY 2027", "30 Area Level PBE", "South Zone C (Miami Temple)", "Central (Orlando Filipino)", "FEBRUARY 2027", "27 State Level PBE (FLEC)"]);
+});
+
+test("icsLines keeps PBE events with their date and place", () => {
+  const ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20270116\r\nSUMMARY:Area PBE\r\nLOCATION:Forest Park SDA\\, Everett\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20270120T190000Z\r\nSUMMARY:Board meeting\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20270213\r\nSUMMARY:Conference test\r\nDESCRIPTION:Pathfinder Bible\r\n  Experience conference level\r\nEND:VEVENT\r\nEND:VCALENDAR";
+  assert.deepEqual(icsLines(ics), ["2027-01-16 | Area PBE | Forest Park SDA, Everett", "2027-02-13 | Conference test"]);
+});
+
+test("linkedSources finds embedded Google Calendars, calendar links and calendar PDFs", () => {
+  const html = `<iframe src="https://calendar.google.com/calendar/embed?src=abc%40group.calendar.google.com&amp;ctz=America%2FLos_Angeles"></iframe>
+    <a href="/docs/pathfinder-adventurer-calendar-2026-2027.pdf">Download</a> <a href="/menu.pdf">Lunch menu</a>
+    <a href="/forms/x.pdf"><span>PBE dates</span></a> <a href="webcal://example.org/club.ics">Subscribe</a>`;
+  assert.deepEqual(linkedSources(html, "https://floridaconference.com/pathfinder-adventurer-calendar/"), [
+    { kind: "calendar", url: "https://calendar.google.com/calendar/ical/abc%40group.calendar.google.com/public/basic.ics" },
+    { kind: "pdf", url: "https://floridaconference.com/docs/pathfinder-adventurer-calendar-2026-2027.pdf" },
+    { kind: "pdf", url: "https://floridaconference.com/forms/x.pdf" },
+    { kind: "calendar", url: "https://example.org/club.ics" },
+  ]);
+});
+
+test("kindOf tells pages, PDFs and calendars apart", () => {
+  assert.equal(kindOf("application/octet-stream", Buffer.from("%PDF-1.7 ...")), "pdf");
+  assert.equal(kindOf("text/plain", Buffer.from("BEGIN:VCALENDAR")), "calendar");
+  assert.equal(kindOf("text/html; charset=utf-8", Buffer.from("<!doctype html>")), "html");
+  assert.equal(kindOf("image/png", Buffer.from("\x89PNG")), null);
+});
+
+let haveOcr = true;
+try {
+  execFileSync("tesseract", ["--version"], { stdio: "ignore" });
+  execFileSync("pdftoppm", ["-v"], { stdio: "ignore" });
+} catch {
+  haveOcr = false;
+}
+test("pdfLines reads a calendar PDF that is only a picture with OCR", { skip: !haveOcr && "tesseract or pdftoppm is not installed" }, async () => {
+  const lines = pbeLines(await pdfLines(readFileSync(new URL("./fixtures/picture-calendar.pdf", import.meta.url))));
+  assert.ok(lines.includes("JANUARY 2027"));
+  assert.ok(lines.some((l) => /Area Level PBE/.test(l)));
+  assert.ok(lines.some((l) => /Miami Temple/.test(l)));
+  assert.ok(lines.some((l) => /State Level PBE \(FLEC/.test(l)));
 });
 
 test("report only asks for review when something changed or failed", () => {

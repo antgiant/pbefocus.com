@@ -34,6 +34,7 @@
     .where, .note, .src { grid-column: 2; }
     .note, .src { color: var(--muted); font-size: 0.92rem; }
     .tbd { font-style: italic; color: var(--muted); }
+    .site { font-weight: 600; }
     .level { display: inline-block; font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; margin-right: 6px; vertical-align: 1px; }
     .yours { display: inline-block; font-size: 0.78rem; font-weight: 700; background: var(--accent); color: var(--on-accent); border-radius: 4px; padding: 0 6px; margin-left: 6px; vertical-align: 1px; }
 
@@ -167,14 +168,20 @@
       who.append(e.host);
       if (yours) who.append(el("span", "yours", "Yours"));
       li.append(who);
-      if (e.place) {
+      // An area test can be held at several sites at once, each with its own place
+      for (const site of e.sites || [e]) {
         const where = el("span", "where");
-        const map = mapUrl(e);
-        where.append(map ? link(e.place, map) : e.place);
-        li.append(where);
+        if (site.label) where.append(el("span", "site", `${site.label}: `));
+        if (site.place) {
+          const map = mapUrl(site);
+          where.append(map ? link(site.place, map) : site.place);
+          li.append(where);
+          if (site.placeNote) li.append(el("span", "note", site.placeNote));
+        } else {
+          where.append(el("span", "tbd", site.placeNote || "Place not listed yet"));
+          li.append(where);
+        }
       }
-      if (e.placeNote) li.append(el("span", e.place ? "note" : "where tbd", e.placeNote));
-      if (!e.place && !e.placeNote) li.append(el("span", "where tbd", "Place not listed yet"));
       li.append(sourceLine(e.source));
       return li;
     }
