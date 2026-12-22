@@ -43,26 +43,13 @@
     .conference .union { color: var(--muted); font-size: 0.92rem; margin: 0 0 6px; }
 
     .month { margin: 16px 0 24px; }
-    .month h3 { font-size: 1rem; margin: 0 0 6px; }
-    .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
-    .dow { font-size: 0.75rem; color: var(--muted); text-align: center; padding-bottom: 2px; }
-    .day { min-height: 3.2rem; border: 1px solid var(--line); border-radius: 6px; padding: 3px 4px; font: inherit; font-size: 0.8rem; text-align: left; background: var(--surface); color: var(--fg); display: flex; flex-direction: column; gap: 2px; }
-    .day.empty { border-color: transparent; background: transparent; }
-    .day .n { font-weight: 600; }
-    .day.has { cursor: pointer; border-width: 2px; border-color: var(--accent); }
-    .day.has .count { font-weight: 700; color: var(--accent); }
-    .day.yours-day { background: var(--wash); }
-    .day.yours-day .n::after { content: " \2605"; color: var(--accent); }
-    .day[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 1px; }
-    .day .tags { display: none; }
-    .day .tags span { display: block; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .day:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
-    .dayinfo { margin-top: 8px; }
-    @media (min-width: 720px) {
-      .day { min-height: 5.5rem; }
-      .day .tags { display: block; }
-      .day .count { display: none; }
-    }
+    .month h3 { font-size: 1.05rem; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--accent); }
+    .agenda-day { padding: 2px 10px 4px; margin: 0 0 10px; border-left: 4px solid var(--line); }
+    .agenda-day.yours-day { border-left-color: var(--accent); background: var(--wash); border-radius: 0 6px 6px 0; }
+    .agenda-day h4 { font-size: 0.98rem; margin: 6px 0 0; }
+    .agenda-day .events li { grid-template-columns: minmax(0, 1fr); }
+    .agenda-day .events .when.one-day { display: none; }
+    .agenda-day .where, .agenda-day .note, .agenda-day .src { grid-column: 1; }
     @media (max-width: 560px) {
       main { padding: 4px 14px 18px; }
       .events li { grid-template-columns: minmax(0, 1fr); }
@@ -90,7 +77,7 @@
     <p class="short" id="about">Each conference and union posts its own dates, so check with yours before you travel.</p>
 
     <h2>Calendar</h2>
-    <p class="muted">Every test we know of, by date. Tap a date to see its tests.<span id="star-note" hidden> Dates with &#9733; are on your schedule.</span></p>
+    <p class="muted">Every test we know of, by date.<span id="star-note" hidden> Tests on your schedule are marked &ldquo;Yours&rdquo;.</span></p>
     <div id="calendar"></div>
 
     <h2>Division finals</h2>
@@ -130,23 +117,15 @@
       const [y, m, d] = iso.split("-").map(Number);
       return new Date(y, m - 1, d);
     };
-    const isoOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     const fmt = (iso, opts) => day(iso).toLocaleDateString(undefined, opts);
     const full = { weekday: "short", month: "short", day: "numeric", year: "numeric" };
     function when(e) {
       if (!e.endDate) return fmt(e.date, full);
       return `${fmt(e.date, { weekday: "short", month: "short", day: "numeric" })} \u2013 ${fmt(e.endDate, full)}`;
     }
-    // Every day an event covers (two-day finals count on both days)
-    function daysOf(e) {
-      const out = [];
-      for (let d = day(e.date), end = day(e.endDate || e.date); d <= end; d.setDate(d.getDate() + 1)) out.push(isoOf(d));
-      return out;
-    }
     const host = (url) => {
       try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
     };
-    const shortName = (e) => e.short || (e.level === "union" ? e.host : `${e.host.replace(/ (Conference|Mission)$/, "")} ${e.level}`);
     const mapUrl = (e) => (e.place && e.map !== false ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.mapQuery || e.place)}` : null);
 
     function link(text, href) {
@@ -162,14 +141,15 @@
     }
     function eventItem(e, { showLevel = false, yours = false } = {}) {
       const li = el("li");
-      li.append(el("span", "when", when(e)));
+      li.append(el("span", e.endDate ? "when" : "when one-day", when(e)));
       const who = el("span", "who");
       if (showLevel) who.append(el("span", "level", LEVELS[e.level] || e.level));
       who.append(e.host);
+      if (e.label) who.append(el("span", "muted", ` \u00b7 ${e.label}`));
       if (yours) who.append(el("span", "yours", "Yours"));
       li.append(who);
       // An area test can be held at several sites at once, each with its own place
-      for (const site of e.sites || [e]) {
+      for (const site of e.sites || [{ place: e.place, placeNote: e.placeNote, mapQuery: e.mapQuery, map: e.map }]) {
         const where = el("span", "where");
         if (site.label) where.append(el("span", "site", `${site.label}: `));
         if (site.place) {
@@ -276,65 +256,33 @@
         }
       }
 
-      // Calendar: a month grid for every month with a test; tap a date for its tests
+      // Calendar, as an agenda: every test by date, grouped by month, yours marked
       function drawCalendar() {
         const mine = new Set(scheduleOf(pick.value));
         const byDay = new Map();
-        for (const e of events) for (const d of daysOf(e)) {
-          if (!byDay.has(d)) byDay.set(d, []);
-          byDay.get(d).push(e);
+        for (const e of events) {
+          if (!byDay.has(e.date)) byDay.set(e.date, []);
+          byDay.get(e.date).push(e);
         }
-        const months = [...new Set([...byDay.keys()].map((d) => d.slice(0, 7)))].sort();
         const cal = document.getElementById("calendar");
         cal.textContent = "";
-        const sunday = new Date(2027, 0, 3); // any Sunday, for the weekday names
-        for (const ym of months) {
-          const [y, m] = ym.split("-").map(Number);
-          const box = el("section", "month");
-          box.append(el("h3", null, `${MONTHS[m - 1]} ${y}`));
-          const grid = el("div", "grid");
-          for (let i = 0; i < 7; i++) {
-            const d = new Date(sunday);
-            d.setDate(sunday.getDate() + i);
-            grid.append(el("div", "dow", d.toLocaleDateString(undefined, { weekday: "short" })));
+        let month = null;
+        let box = null;
+        for (const iso of [...byDay.keys()].sort()) {
+          const [y, m] = iso.split("-").map(Number);
+          if (`${y}-${m}` !== month) {
+            month = `${y}-${m}`;
+            box = el("section", "month");
+            box.append(el("h3", null, `${MONTHS[m - 1]} ${y}`));
+            cal.append(box);
           }
-          for (let i = 0; i < new Date(y, m - 1, 1).getDay(); i++) grid.append(el("div", "day empty"));
-          const info = el("div", "dayinfo");
-          const last = new Date(y, m, 0).getDate();
-          for (let n = 1; n <= last; n++) {
-            const iso = `${ym}-${String(n).padStart(2, "0")}`;
-            const list = (byDay.get(iso) || []).sort(byDate);
-            if (!list.length) {
-              const cell = el("div", "day");
-              cell.append(el("span", "n", String(n)));
-              grid.append(cell);
-              continue;
-            }
-            const yours = list.some((e) => mine.has(e));
-            const cell = el("button", `day has${yours ? " yours-day" : ""}`);
-            cell.type = "button";
-            cell.setAttribute("aria-pressed", "false");
-            cell.setAttribute("aria-label", `${fmt(iso, { weekday: "long", month: "long", day: "numeric" })}: ${list.length} test${list.length > 1 ? "s" : ""}${yours ? ", on your schedule" : ""}`);
-            cell.append(el("span", "n", String(n)));
-            cell.append(el("span", "count", String(list.length)));
-            const tags = el("span", "tags");
-            list.forEach((e) => tags.append(el("span", null, shortName(e))));
-            cell.append(tags);
-            cell.addEventListener("click", () => {
-              const wasOpen = cell.getAttribute("aria-pressed") === "true";
-              grid.querySelectorAll(".day.has").forEach((c) => c.setAttribute("aria-pressed", "false"));
-              info.textContent = "";
-              if (wasOpen) return;
-              cell.setAttribute("aria-pressed", "true");
-              info.append(el("h3", null, fmt(iso, { weekday: "long", month: "long", day: "numeric", year: "numeric" })));
-              const ul = el("ul", "events");
-              list.forEach((e) => ul.append(eventItem(e, { showLevel: true, yours: mine.has(e) })));
-              info.append(ul);
-            });
-            grid.append(cell);
-          }
-          box.append(grid, info);
-          cal.append(box);
+          const list = byDay.get(iso).sort((a, b) => ORDER.indexOf(b.level) - ORDER.indexOf(a.level) || a.host.localeCompare(b.host));
+          const dayBox = el("div", `agenda-day${list.some((e) => mine.has(e)) ? " yours-day" : ""}`);
+          dayBox.append(el("h4", null, fmt(iso, { weekday: "long", month: "long", day: "numeric" })));
+          const ul = el("ul", "events");
+          list.forEach((e) => ul.append(eventItem(e, { showLevel: true, yours: mine.has(e) })));
+          dayBox.append(ul);
+          box.append(dayBox);
         }
       }
 
