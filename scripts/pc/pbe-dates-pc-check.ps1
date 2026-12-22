@@ -34,7 +34,9 @@ $Owner = $Repo.Split("/")[0]
 $Workflow = "competition-dates.yml"
 $CheckBranch = "competition-check"
 $IssueTitle = "PC check of PBE competition dates"
-$WorkDir = Join-Path $env:LOCALAPPDATA "PBEfocus"
+# %LOCALAPPDATA%\PBEfocus on Windows; ~/.pbefocus elsewhere (it also runs with PowerShell 7 on a Mac or Linux)
+$OnWindows = $env:OS -eq "Windows_NT"
+$WorkDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "PBEfocus" } else { Join-Path $HOME ".pbefocus" }
 $Clone = Join-Path $WorkDir "pbefocus.com"
 $LogFile = Join-Path $WorkDir "pc-check.log"
 $Utf8 = New-Object System.Text.UTF8Encoding $false # JSON files without a byte-order mark, for Node
@@ -65,6 +67,7 @@ function Get-GhJson([string]$Path) {
 
 # Poppler and Tesseract are often installed without being added to PATH
 function Add-ToolPaths {
+  if (-not $OnWindows) { return }
   $dirs = @(Join-Path $env:ProgramFiles "Tesseract-OCR")
   $dirs += Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages") -Filter "pdftotext.exe" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.DirectoryName }
   $dirs += Get-ChildItem -Path $env:ProgramFiles -Filter "pdftotext.exe" -Recurse -Depth 4 -ErrorAction SilentlyContinue | ForEach-Object { $_.DirectoryName }
@@ -131,10 +134,11 @@ if (-not (Test-Path (Join-Path $Clone ".git"))) {
 & git -C $Clone checkout --quiet --detach origin/main
 if ($LASTEXITCODE -ne 0) { Write-Log "Stopped: could not update the repository copy in $Clone."; exit 1 }
 
-# GitHub's latest results are on the review branch while its pull request is open, otherwise on main
+# GitHub's latest results are on the review branch (it keeps the state file even when the repository
+# won't let it open a pull request); before the first check has run, there is nothing there yet
 $ref = "origin/main"
-$open = Get-GhJson "repos/$Repo/pulls?state=open&head=${Owner}:$CheckBranch"
-if ($open -and @($open).Count -gt 0) { $ref = "origin/$CheckBranch" }
+& git -C $Clone rev-parse --verify --quiet "origin/$CheckBranch" *> $null
+if ($LASTEXITCODE -eq 0) { $ref = "origin/$CheckBranch" }
 $githubState = (& git -C $Clone show "${ref}:data/competition-sources-state.json" 2>$null) -join "`n"
 if ($LASTEXITCODE -ne 0 -or -not $githubState) {
   Write-Log "GitHub hasn't saved a check yet, so there is nothing to fill in from the PC."
@@ -145,7 +149,7 @@ if ($LASTEXITCODE -ne 0 -or -not $githubState) {
   $stateFile = Join-Path $WorkDir $(if ($DryRun) { "pc-state-dry-run.json" } else { "pc-state.json" })
   $report = Join-Path $WorkDir "pc-report.md"
   $status = Join-Path $WorkDir "pc-status.txt"
-  & node (Join-Path $Clone "scripts\check-competition-sources.mjs") `
+  & node (Join-Path (Join-Path $Clone "scripts") "check-competition-sources.mjs") `
     --state $stateFile --only-failing $githubStateFile --from-pc `
     --report $report --status $status
   if ($LASTEXITCODE -ne 0) {

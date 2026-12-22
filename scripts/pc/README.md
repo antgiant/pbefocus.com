@@ -64,3 +64,27 @@ except installing the tools, which Windows may ask you to approve.
 
 The script keeps its files in `%LOCALAPPDATA%\PBEfocus`: a copy of the repository, its own record of
 what it last saw, the last report, and a log (`pc-check.log`).
+
+## On a Mac or Linux computer instead
+
+The same script runs with PowerShell 7. Its files go in `~/.pbefocus` instead.
+
+1. Install the tools. On a Mac with Homebrew:
+
+   ```sh
+   brew install powershell git node gh poppler tesseract
+   ```
+
+2. Sign in and download the scripts, as in steps 2 and 3 above (`gh auth login`, then
+   `git clone https://github.com/antgiant/pbefocus.com.git ~/pbefocus-setup`).
+
+3. Try it: `pwsh -NoProfile -File ~/pbefocus-setup/scripts/pc/pbe-dates-pc-check.ps1 -DryRun`
+
+4. Schedule it for Mondays at 10 AM with `crontab -e`, adding these two lines (on an Intel Mac or
+   Linux, use `/usr/local/bin` where it says `/opt/homebrew/bin`). It runs only while the computer
+   is awake at that time:
+
+   ```sh
+   PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
+   0 10 * * 1 pwsh -NoProfile -File "$HOME/pbefocus-setup/scripts/pc/pbe-dates-pc-check.ps1"
+   ```

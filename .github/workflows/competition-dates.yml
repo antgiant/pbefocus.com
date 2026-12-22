@@ -32,7 +32,8 @@ jobs:
           fetch-depth: 0
 
       # While a review pull request is open, keep working on its branch so edits made there are not
-      # lost. Otherwise start fresh from main.
+      # lost. Otherwise start fresh from main, but keep what the last check saw (the state file on the
+      # review branch), so pages aren't reported as new every week when no pull request could be opened.
       - name: Pick the branch
         run: |
           open=$(gh pr list --head "$BRANCH" --state open --json number --jq 'length')
@@ -40,6 +41,9 @@ jobs:
             git checkout -B "$BRANCH" "origin/$BRANCH"
           else
             git checkout -B "$BRANCH" origin/main
+            if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+              git checkout "origin/$BRANCH" -- data/competition-sources-state.json 2>/dev/null || true
+            fi
           fi
 
       - uses: actions/setup-node@v4
@@ -67,6 +71,16 @@ jobs:
           if [ -n "$number" ]; then
             gh pr edit "$number" --title "$title" --body-file "$RUNNER_TEMP/report.md"
           elif ! gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/report.md"; then
-            # Repositories can block Actions from opening pull requests; fall back to an issue.
-            gh issue create --title "$title" --body-file "$RUNNER_TEMP/report.md"
+            # Repositories can block Actions from opening pull requests; fall back to one issue, updated
+            # each week while it is open, instead of a new issue every week.
+            issue=$(gh issue list --state open --search "\"Check PBE competition dates\" in:title" --json number,title --jq '[.[] | select(.title | startswith("Check PBE competition dates"))][0].number')
+            if [ -n "$issue" ]; then
+              gh issue edit "$issue" --title "$title" --body-file "$RUNNER_TEMP/report.md"
+              # Comment (which notifies) only when a page changed or is new, not for the same unreadable page again
+              if grep -qE '^[1-9][0-9]* page\(s\) changed|, [1-9][0-9]* checked for the first time' "$RUNNER_TEMP/report.md"; then
+                gh issue comment "$issue" --body "Something changed in the check of $(date -u +%F); the report above is updated."
+              fi
+            else
+              gh issue create --title "$title" --body-file "$RUNNER_TEMP/report.md"
+            fi
           fi
