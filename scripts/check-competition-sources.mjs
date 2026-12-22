@@ -215,6 +215,11 @@ export function compare(url, previous, result, today) {
     const failures = (previous?.failures || 0) + 1;
     return { entry: { ...(previous || {}), failures, lastError: result.error }, kind: "error", url, error: result.error, failures };
   }
+  // A page that had dates and now has none was most likely blocked or half-loaded this time, so it
+  // counts as unreadable (keeping last time's lines) rather than as every date being removed
+  if (previous?.lines?.length && !result.lines.length) {
+    return compare(url, previous, { error: `came back with no dates (it had ${previous.lines.length} lines last time)` }, today);
+  }
   const lines = result.lines;
   const hash = hashLines(lines);
   const entry = { hash, checked: today, failures: 0, lines };

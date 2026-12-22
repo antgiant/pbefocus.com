@@ -139,6 +139,15 @@ test("linked files only count when they hold dates, and a failed download keeps 
   assert.deepEqual(linkedLinesFrom(undefined, "a.org/cal.pdf"), []);
 });
 
+test("a page that suddenly has no dates counts as unreadable, not as every date removed", () => {
+  const previous = { hash: "x", lines: ["Jan 16 area", "Feb 13 conference"], failures: 0 };
+  const r = compare("u", previous, { lines: [] }, "2026-12-22");
+  assert.equal(r.kind, "error");
+  assert.match(r.error, /no dates/);
+  assert.deepEqual(r.entry.lines, previous.lines);
+  assert.equal(compare("u", undefined, { lines: [] }, "2026-12-22").kind, "new");
+});
+
 test("the data file is well formed and every source is watched", () => {
   const data = JSON.parse(readFileSync(new URL("../data/competitions.json", import.meta.url), "utf8"));
   const levels = new Set(["area", "conference", "union", "division"]);
