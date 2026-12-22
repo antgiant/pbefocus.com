@@ -21,6 +21,8 @@
     h2 { font-size: 1.15rem; margin: 32px 0 8px; }
     .updated { color: var(--muted); margin: 0 0 16px; }
     .short { background: var(--wash); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 4px; }
+    .short p { margin: 0; }
+    .short p + p { margin-top: 8px; }
     .muted { color: var(--muted); }
 
     .mine { background: var(--wash); border: 1px solid var(--line); border-radius: 10px; padding: 4px 16px 12px; margin: 16px 0; }
@@ -73,6 +75,11 @@
     .tip ul { list-style: none; margin: 0; padding: 0; }
     .tip li { padding: 6px 0; border-top: 1px solid var(--line); }
     .tip li:first-child { border-top: 0; }
+    .tip { max-height: calc(100% - 16px); overflow-y: auto; }
+    .tip .next { margin-top: 4px; font-size: 0.85rem; color: var(--muted); }
+    .tip .next ul { margin-top: 2px; }
+    .tip .next li { border: 0; padding: 1px 0; }
+    .tip .jump { border: 0; background: none; padding: 2px 0; font: inherit; color: var(--link, var(--accent)); text-decoration: underline; cursor: pointer; text-align: left; min-height: 28px; }
     .tip .close { position: absolute; top: 2px; right: 4px; border: 0; background: none; color: var(--muted); font-size: 1.3rem; line-height: 1; min-width: 36px; min-height: 36px; cursor: pointer; }
     details.unmapped { margin-top: 8px; }
     details.unmapped summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
@@ -84,6 +91,11 @@
   <main>
     <h1>PBE competition dates</h1>
     <p class="updated" id="season">Pathfinder Bible Experience</p>
+
+    <div class="short">
+      <p id="about">We do our best to keep these dates right, but PBEfocus.com is not the official source for any of them.</p>
+      <p>Missing something, or see a mistake? Tell us in the <a href="https://github.com/antgiant/pbefocus.com/discussions">PBEfocus.com discussions</a>, with a link to the page where your conference or union posts its dates.</p>
+    </div>
 
     <section class="mine" aria-labelledby="pick-label">
       <h2 id="pick-label"><label for="pick">Find your conference</label></h2>
@@ -98,14 +110,8 @@
       </div>
     </section>
 
-    <p class="short" id="about">Each conference and union posts its own dates, so check with yours before you travel.</p>
-
-    <h2>Calendar</h2>
-    <p class="muted">Every test we know of, by date.<span id="star-note" hidden> Tests on your schedule are marked &ldquo;Yours&rdquo;.</span></p>
-    <div id="calendar"><p>Loading&hellip;</p></div>
-
     <h2>Map</h2>
-    <p class="muted">Hover over a dot, or tap it, to see its tests. Dots mark the town; each place links to Google Maps.<span id="ring-note" hidden> Ringed dots are on your schedule.</span></p>
+    <p class="muted">Hover over a dot, or tap it, to see its tests and jump to the next levels they lead to. Dots mark the town; each place links to Google Maps.<span id="ring-note" hidden> Ringed dots are on your schedule.</span></p>
     <div class="mapbox" id="mapbox">
       <svg id="map" role="group" aria-label="Map of test places"><path class="land"/><path class="states"/><path class="borders"/><g id="dots"></g></svg>
       <div class="tip" id="tip" hidden></div>
@@ -114,6 +120,10 @@
       <summary id="unmapped-title">Tests without a place on the map</summary>
       <ul class="events" id="unmapped-list"></ul>
     </details>
+
+    <h2>Calendar</h2>
+    <p class="muted">Every test we know of, by date.<span id="star-note" hidden> Tests on your schedule are marked &ldquo;Yours&rdquo;.</span></p>
+    <div id="calendar"><p>Loading&hellip;</p></div>
 
     <h2>Not posted yet</h2>
     <p>These pages haven&rsquo;t posted this season&rsquo;s dates yet. They are checked every week.</p>
@@ -368,6 +378,58 @@
       const tip = document.getElementById("tip");
       const mapbox = document.getElementById("mapbox");
       let pinned = null;
+      let spots = new Map(); // event id -> the dots it is drawn at: { dot, group, site }
+
+      // The higher levels a test leads to: area -> conference, union and finals; conference -> union
+      // and finals; union -> finals. A level with no posted test shows as "not posted yet".
+      function nextLevels(e) {
+        const division = e.division || "NAD";
+        if (e.level === "division" || division !== "NAD") return [];
+        const union = e.level === "union" ? e.host : e.union || unionOf.get(e.host);
+        const out = [];
+        const add = (level, list, host) => (list.length ? list.forEach((x) => out.push({ level, e: x })) : out.push({ level, host, e: null }));
+        if (e.level === "area") add("conference", events.filter((x) => x.level === "conference" && x.host === e.host), e.host);
+        if (e.level === "area" || e.level === "conference") add("union", union ? events.filter((x) => x.level === "union" && x.host === union) : [], union || "Union");
+        add("division", events.filter((x) => x.level === "division" && (x.division || "NAD") === "NAD"), "NAD");
+        return out;
+      }
+      function nextList(e, pin) {
+        const next = nextLevels(e);
+        if (!next.length) return null;
+        const box = el("div", "next");
+        box.append("Leads to:");
+        const ul = el("ul");
+        for (const n of next) {
+          const name = n.level === "division" ? "Finals" : `${LEVELS[n.level]} test`;
+          if (!n.e) {
+            ul.append(el("li", null, `${name} · not posted yet`));
+            continue;
+          }
+          const at = spots.get(n.e.id) || [];
+          if (!at.length) {
+            const place = placesOf(n.e).map((p) => p.place).filter(Boolean).join("; ");
+            ul.append(el("li", null, `${name} · ${when(n.e)} · ${place ? `${place} (not on the map)` : "place not set"}`));
+            continue;
+          }
+          for (const spot of at) {
+            const text = `${name} · ${when(n.e)} · ${spot.site.label ? `${spot.site.label}, ` : ""}${spot.site.place}`;
+            const li = el("li");
+            if (pin) {
+              const b = el("button", "jump", text);
+              b.type = "button";
+              b.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                showTip(spot.dot, spot.group, spot.group.x, spot.group.y, true);
+                spot.dot.focus();
+              });
+              li.append(b);
+            } else li.append(text);
+            ul.append(li);
+          }
+        }
+        box.append(ul);
+        return box;
+      }
 
       function hideTip() {
         tip.hidden = true;
@@ -404,6 +466,8 @@
           const url = mapUrl(site);
           where.append(url ? link(site.place, url) : site.place);
           li.append(where);
+          const next = nextList(e, pin);
+          if (next) li.append(next);
           ul.append(li);
         }
         tip.append(ul);
@@ -428,6 +492,7 @@
         const dots = document.getElementById("dots");
         dots.textContent = "";
         hideTip();
+        spots = new Map();
         const groups = new Map();
         const unmapped = new Map(); // event id -> the event and its sites that have no spot on the map
         for (const e of [...events].sort(byDate)) {
@@ -482,6 +547,10 @@
             }
           });
           dots.append(dot);
+          for (const { e, site } of group.items) {
+            if (!spots.has(e.id)) spots.set(e.id, []);
+            spots.get(e.id).push({ dot, group, site });
+          }
         }
         const list = document.getElementById("unmapped-list");
         list.textContent = "";
