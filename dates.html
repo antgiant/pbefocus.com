@@ -65,6 +65,12 @@
     .mapbox .states { fill: none; stroke: var(--line); stroke-width: 0.6; }
     .mapbox .borders { fill: none; stroke: var(--muted); stroke-width: 1.1; }
     .dot { cursor: pointer; outline: none; }
+    .hatch-bg { fill: var(--accent); opacity: 0.12; }
+    .hatch-stripe { fill: var(--accent); opacity: 0.45; }
+    .region { fill: url(#hatch); stroke: var(--accent); stroke-width: 1.5; cursor: pointer; outline: none; }
+    .region.yours { stroke: var(--fg); stroke-width: 3; }
+    .region:hover, .region:focus-visible, .region.open { stroke: var(--fg); stroke-width: 4; }
+    .tip .sub { color: var(--muted); font-size: 0.85rem; margin: -2px 0 4px; }
     .dot .hit { fill: transparent; }
     .dot .pin { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
     .dot .count { fill: var(--on-accent); font: 700 10px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
@@ -111,9 +117,9 @@
     </section>
 
     <h2>Map</h2>
-    <p class="muted">Hover over a dot, or tap it, to see its tests and jump to the next levels they lead to. Dots mark the town; each place links to Google Maps.<span id="ring-note" hidden> Ringed dots are on your schedule.</span></p>
+    <p class="muted">Hover over a dot, or tap it, to see its tests and jump to the next levels they lead to. Dots mark the town; each place links to Google Maps. Striped states and provinces have tests whose exact place isn't posted yet.<span id="ring-note" hidden> Ringed dots are on your schedule.</span></p>
     <div class="mapbox" id="mapbox">
-      <svg id="map" role="group" aria-label="Map of test places"><path class="land"/><path class="states"/><path class="borders"/><g id="dots"></g></svg>
+      <svg id="map" role="group" aria-label="Map of test places"><defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatch-bg" width="7" height="7"/><rect class="hatch-stripe" width="3" height="7"/></pattern><clipPath id="land-clip"><path class="land-clip"/></clipPath></defs><path class="land"/><g id="regions" clip-path="url(#land-clip)"></g><path class="states"/><path class="borders"/><g id="dots"></g></svg>
       <div class="tip" id="tip" hidden></div>
     </div>
     <details class="unmapped" id="unmapped">
@@ -172,7 +178,7 @@
     };
     const mapUrl = (p) => (p.place && p.map !== false ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.mapQuery || p.place)}` : null);
     // Every place an event is held: its sites, or the event itself
-    const placesOf = (e) => e.sites || [{ place: e.place, placeNote: e.placeNote, mapQuery: e.mapQuery, map: e.map, lat: e.lat, lng: e.lng }];
+    const placesOf = (e) => e.sites || [{ place: e.place, placeNote: e.placeNote, mapQuery: e.mapQuery, map: e.map, lat: e.lat, lng: e.lng, state: e.state }];
 
     function link(text, href) {
       const a = el("a", null, text);
@@ -263,6 +269,12 @@
       const events = (data.events || []).map((e, i) => ({ ...e, id: i }));
       const conferences = data.conferences || [];
       const unionOf = new Map(conferences.map((c) => [c.name, c.union]));
+      const territoryOfConference = new Map(conferences.map((c) => [c.name, c.territory || []]));
+      const territoryOfUnion = new Map();
+      for (const c of conferences) {
+        if (!territoryOfUnion.has(c.union)) territoryOfUnion.set(c.union, []);
+        for (const code of c.territory || []) if (!territoryOfUnion.get(c.union).includes(code)) territoryOfUnion.get(c.union).push(code);
+      }
       const pick = document.getElementById("pick");
       const areaPick = document.getElementById("area");
 
@@ -373,11 +385,19 @@
       const svg = document.getElementById("map");
       svg.setAttribute("viewBox", `0 0 ${WIDTH} ${HEIGHT}`);
       svg.querySelector(".land").setAttribute("d", map.land);
+      svg.querySelector(".land-clip").setAttribute("d", map.land);
+      const regionShapes = map.regions || {};
       svg.querySelector(".states").setAttribute("d", map.states);
       svg.querySelector(".borders").setAttribute("d", map.borders);
       const tip = document.getElementById("tip");
       const mapbox = document.getElementById("mapbox");
       let pinned = null;
+      // Where a test with no exact place could be: its state if known, else its conference's or union's area
+      function regionsOf(e, site) {
+        const known = site.state || e.state;
+        const area = known ? [known] : e.level === "union" ? territoryOfUnion.get(e.host) || [] : e.level === "division" ? [] : territoryOfConference.get(e.host) || [];
+        return { codes: area.filter((code) => regionShapes[code]), known: Boolean(known) || area.length === 1 };
+      }
       let spots = new Map(); // event id -> the dots it is drawn at: { dot, group, site }
 
       // The higher levels a test leads to: area -> conference, union and finals; conference -> union
@@ -411,8 +431,12 @@
             ul.append(el("li", null, `${name} · ${when(n.e)} · ${place ? `${place} (not on the map)` : "place not set"}`));
             continue;
           }
-          for (const spot of at) {
-            const text = `${name} · ${when(n.e)} · ${spot.site.label ? `${spot.site.label}, ` : ""}${spot.site.place}`;
+          // Each dot it is drawn at, then one link for its striped area if it has no exact place
+          const targets = at.filter((spot) => !spot.region);
+          const area = at.find((spot) => spot.region);
+          if (area) targets.push({ ...area, text: `${name} · ${when(n.e)} · place not posted yet (see ${area.group.town})` });
+          for (const spot of targets) {
+            const text = spot.text || `${name} · ${when(n.e)} · ${spot.site.label ? `${spot.site.label}, ` : ""}${spot.site.place}`;
             const li = el("li");
             if (pin) {
               const b = el("button", "jump", text);
@@ -452,8 +476,9 @@
           tip.append(close);
         }
         tip.append(el("h3", null, group.town));
+        if (group.region) tip.append(el("p", "sub", "Tests here whose exact place isn't posted yet"));
         const ul = el("ul");
-        for (const { e, site } of group.items) {
+        for (const { e, site, known } of group.items) {
           const li = el("li");
           const top = el("div");
           top.append(el("strong", null, when(e)));
@@ -463,9 +488,15 @@
           who.append(el("span", "level", LEVELS[e.level] || e.level), e.host + (e.label ? ` \u00b7 ${e.label}` : "") + (site.label ? ` \u00b7 ${site.label}` : ""));
           li.append(who);
           const where = el("div");
-          const url = mapUrl(site);
-          where.append(url ? link(site.place, url) : site.place);
-          li.append(where);
+          if (group.region) {
+            where.append([site.place, site.placeNote].filter(Boolean).join(" · ") || "Place not posted yet");
+            li.append(where);
+            li.append(el("div", "sub", known ? `Somewhere in ${group.town}` : `Could be anywhere in the ${e.host} area`));
+          } else {
+            const url = mapUrl(site);
+            where.append(url ? link(site.place, url) : site.place);
+            li.append(where);
+          }
           const next = nextList(e, pin);
           if (next) li.append(next);
           ul.append(li);
@@ -486,6 +517,27 @@
         if (h > mapbox.clientHeight - 16) top = 8;
         tip.style.left = `${left}px`;
         tip.style.top = `${top}px`;
+      }
+
+      // Hover with a mouse to peek; click, tap or Enter to pin the pop-up open
+      function wire(target, group) {
+        target.addEventListener("pointerenter", (ev) => {
+          if (ev.pointerType === "mouse" && !pinned) showTip(target, group, group.x, group.y, false);
+        });
+        target.addEventListener("pointerleave", (ev) => {
+          if (ev.pointerType === "mouse" && !pinned) hideTip();
+        });
+        target.addEventListener("click", () => {
+          if (pinned === target) hideTip();
+          else showTip(target, group, group.x, group.y, true);
+        });
+        target.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            if (pinned === target) hideTip();
+            else showTip(target, group, group.x, group.y, true);
+          }
+        });
       }
 
       function drawMap(mine) {
@@ -529,39 +581,51 @@
             t.textContent = String(n);
             dot.append(t);
           }
-          dot.addEventListener("pointerenter", (ev) => {
-            if (ev.pointerType === "mouse" && !pinned) showTip(dot, group, x, y, false);
-          });
-          dot.addEventListener("pointerleave", (ev) => {
-            if (ev.pointerType === "mouse" && !pinned) hideTip();
-          });
-          dot.addEventListener("click", () => {
-            if (pinned === dot) hideTip();
-            else showTip(dot, group, x, y, true);
-          });
-          dot.addEventListener("keydown", (ev) => {
-            if (ev.key === "Enter" || ev.key === " ") {
-              ev.preventDefault();
-              if (pinned === dot) hideTip();
-              else showTip(dot, group, x, y, true);
-            }
-          });
+          wire(dot, group);
           dots.append(dot);
           for (const { e, site } of group.items) {
             if (!spots.has(e.id)) spots.set(e.id, []);
             spots.get(e.id).push({ dot, group, site });
           }
         }
+        // Tests with no exact place: stripe their state, or their conference's or union's area
+        const regionsBox = document.getElementById("regions");
+        regionsBox.textContent = "";
+        const regionGroups = new Map();
+        for (const { e, sites } of unmapped.values()) {
+          sites.forEach((site) => {
+            const s = { ...site, index: e.sites ? e.sites.indexOf(site) : null };
+            const { codes, known } = regionsOf(e, s);
+            for (const code of codes) {
+              if (!regionGroups.has(code)) regionGroups.set(code, { region: true, code, town: regionShapes[code].name, x: regionShapes[code].x, y: regionShapes[code].y, items: [] });
+              regionGroups.get(code).items.push({ e, site: s, known });
+            }
+          });
+        }
+        for (const group of regionGroups.values()) {
+          group.items.sort((a, b) => byDate(a.e, b.e));
+          const yours = group.items.some(({ e, site }) => isYours(mine, e, site.index));
+          const n = group.items.length;
+          const shape = svgEl("path", { class: `region${yours ? " yours" : ""}`, d: regionShapes[group.code].d, tabindex: "0", role: "button" });
+          shape.setAttribute("aria-label", `${group.town}: ${n} test${n > 1 ? "s" : ""} with no exact place yet${yours ? ", on your schedule" : ""}`);
+          wire(shape, group);
+          regionsBox.append(shape);
+          for (const { e, site } of group.items) {
+            if (!spots.has(e.id)) spots.set(e.id, []);
+            spots.get(e.id).push({ dot: shape, group, site, region: true });
+          }
+        }
+
         const list = document.getElementById("unmapped-list");
         list.textContent = "";
         for (const { e, sites } of unmapped.values()) list.append(eventItem(e, { showLevel: true, yours: mine.has(e.id), sites: e.sites ? sites : null }));
-        document.getElementById("unmapped-title").textContent = `Tests with no place on the map yet (${unmapped.size})`;
+        document.getElementById("unmapped-title").textContent = `Tests with no exact place yet (${unmapped.size})`;
       }
       document.addEventListener("keydown", (ev) => {
         if (ev.key === "Escape" && !tip.hidden) hideTip();
       });
       document.addEventListener("click", (ev) => {
-        if (pinned && !tip.contains(ev.target) && !ev.target.closest?.(".dot")) hideTip();
+        if (pinned && !tip.contains(ev.target) && !ev.target.closest?.(".dot, .region")) hideTip();
       });
 
       const pendingList = document.getElementById("pending");

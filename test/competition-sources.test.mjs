@@ -116,6 +116,18 @@ test("the PC check only takes the sources GitHub could not read, and reports a r
   assert.equal(report([{ kind: "error", url: "b", error: "HTTP 403", failures: 2 }], "2026-12-22").needsReview, true);
 });
 
+test("every conference names the states or provinces it covers, and the map has their shapes", () => {
+  const data = JSON.parse(readFileSync(new URL("../data/competitions.json", import.meta.url), "utf8"));
+  const map = JSON.parse(readFileSync(new URL("../data/map-north-america.json", import.meta.url), "utf8"));
+  const offMap = ["AK", "HI", "BM"]; // Alaska, Hawaii and Bermuda are off the map
+  for (const c of data.conferences) {
+    assert.ok(Array.isArray(c.territory) && c.territory.length, `${c.name} has no territory`);
+    for (const code of c.territory) assert.ok(map.regions[code] || offMap.includes(code), `${c.name}: no map shape for ${code}`);
+  }
+  for (const e of data.events) for (const s of [e, ...(e.sites || [])]) if (s.state) assert.ok(map.regions[s.state], `${e.host}: no map shape for ${s.state}`);
+  for (const r of Object.values(map.regions)) assert.ok(r.name && r.d && r.x >= 0 && r.y >= 0, r.name);
+});
+
 test("the data file is well formed and every source is watched", () => {
   const data = JSON.parse(readFileSync(new URL("../data/competitions.json", import.meta.url), "utf8"));
   const levels = new Set(["area", "conference", "union", "division"]);
