@@ -87,3 +87,15 @@ test("the Blocks builder can leave chapters out, and Split for me then spreads o
   assert.deepEqual(blocks.flatMap((b) => b.ranges).map((r) => r.chapter), [1, 2, 3, 4]);
   teams.close();
 });
+
+test("the builders show no stray text where a part is left out", async () => {
+  const doc = installFakeDom();
+  const { openBlocksBuilder, openTeamBuilder } = await import("../shared/teams/builders.js");
+  const teams = connectTeams({ document: null, storage: storage(), Y });
+  openBlocksBuilder({ teams, seasons: [option] });
+  const blocks = doc.body.children[doc.body.children.length - 1];
+  assert.doesNotMatch(blocks.textContent, /false|null|undefined/);
+  openTeamBuilder({ teams, seasons: [option] });
+  const team = doc.body.children[doc.body.children.length - 1];
+  assert.doesNotMatch(team.textContent, /false|null|undefined/);
+});

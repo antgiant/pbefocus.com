@@ -4,7 +4,7 @@ class El {
   setAttribute(k, v) { this.attrs[k] = v; if (k === "value") this.value = v; if (k === "id") this.id = v; }
   addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); }
   dispatch(t, extra = {}) { (this.listeners[t] || []).forEach((fn) => fn({ target: this, ...extra })); }
-  append(...kids) { for (const k of kids) this.children.push(typeof k === "string" ? { text: k } : k); }
+  append(...kids) { for (const k of kids) this.children.push(k instanceof El ? k : { text: String(k) }); } // like a browser, anything that is not a node becomes text
   replaceChildren(...kids) { this.children = []; this.append(...kids); }
   remove() { doc.body.children = doc.body.children.filter((c) => c !== this); }
   showModal() { this.open = true; }
