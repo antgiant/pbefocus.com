@@ -206,4 +206,5 @@ test("every event can be placed by location, which Flash Cards uses to sort the 
     if (e.level === "area" || e.level === "conference") assert.ok(String(e.union || "").trim(), `${e.host} (${e.level}) names its union`);
     if (e.level === "division") assert.ok(String(e.division || "").trim(), `${e.host} names its division`);
   }
+  for (const c of data.conferences) assert.ok(data.events.some((e) => e.level === "division" && e.division === c.division), `${c.name} names a division that has finals`);
 });
