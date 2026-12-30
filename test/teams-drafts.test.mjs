@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { emptyState, putTeam, blocksOf } from "../shared/teams/model.js";
 import {
-  seasonChapters, suggestSplit, splitRange, blocksDraft, resizeBlocks, moveRange, applyBlocksDraft, teamDraft, applyTeamDraft, verseCount,
+  seasonChapters, suggestSplit, splitRange, blocksDraft, resizeBlocks, moveRange, removeRange, splitIncluded, includedChapters, setChapterIncluded, applyBlocksDraft, teamDraft, applyTeamDraft, verseCount,
 } from "../shared/teams/drafts.js";
 
 // Mark's verse counts (NKJV), as Quiz's manifest gives them, plus the commentary as chapter 0
@@ -91,4 +91,41 @@ test("the shared seasons file has this year's books with Quiz's verse counts", a
   const markBook = season.books.find((b) => b.id === "41-mark");
   assert.deepEqual(markBook.chapters.filter((c) => c.number > 0).map((c) => c.verses), markVerses);
   assert.equal(seasonChapters(season).length, 16 + 5 + 3 + 5 + 1 + 1);
+});
+
+test("a set of blocks can cover only part of the season", () => {
+  let draft = blocksDraft(emptyState(), option);
+  for (let c = 5; c <= 16; c += 1) draft = setChapterIncluded(draft, option, "41-mark", c, false);
+  assert.deepEqual(includedChapters(draft, option).map((c) => c.chapter), [1, 2, 3, 4]);
+  const saved = applyBlocksDraft(emptyState(), draft, 100);
+  const placed = blocksOf(saved, draft.seasonId).flatMap((b) => b.ranges).map((r) => r.chapter).sort((a, b) => a - b);
+  assert.deepEqual(placed, [1, 2, 3, 4], "chapters left out are in no saved block");
+});
+
+test("Split for me spreads only the included chapters, whole and in order", () => {
+  let draft = resizeBlocks(blocksDraft(emptyState(), option), 3);
+  for (let c = 1; c <= 16; c += 1) if (c < 4 || c > 9) draft = setChapterIncluded(draft, option, "41-mark", c, false);
+  draft = splitIncluded(draft, option);
+  assert.equal(draft.blocks.length, 3);
+  assert.deepEqual(draft.blocks.flatMap((b) => b.ranges).map((r) => r.chapter), [4, 5, 6, 7, 8, 9]);
+  assert.ok(draft.blocks.every((b) => b.ranges.length > 0), "each block gets some of the chapters");
+});
+
+test("taking a range out leaves its chapter in no block, and checking it again adds it to the lightest block", () => {
+  let draft = resizeBlocks(blocksDraft(emptyState(), option), 2);
+  const first = draft.blocks[0].ranges[0];
+  draft = removeRange(draft, 0, 0);
+  assert.ok(!includedChapters(draft, option).some((c) => c.chapter === first.chapter));
+  draft = setChapterIncluded(draft, option, first.book, first.chapter, true);
+  assert.ok(includedChapters(draft, option).some((c) => c.chapter === first.chapter));
+  draft = setChapterIncluded(draft, option, first.book, first.chapter, true);
+  assert.equal(draft.blocks.flatMap((b) => b.ranges).filter((r) => r.chapter === first.chapter).length, 1, "checking twice doesn't duplicate it");
+});
+
+test("unchecking a chapter takes out its partial ranges too", () => {
+  let draft = blocksDraft(emptyState(), option);
+  const [a, b] = splitRange({ book: "41-mark", chapter: 1 }, 20, [mark]);
+  draft.blocks[0].ranges.splice(0, 1, a, b);
+  draft = setChapterIncluded(draft, option, "41-mark", 1, false);
+  assert.ok(!draft.blocks.flatMap((x) => x.ranges).some((r) => r.chapter === 1));
 });

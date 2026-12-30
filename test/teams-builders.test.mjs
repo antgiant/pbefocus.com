@@ -65,3 +65,25 @@ test("the Team builder saves a team with names and blocks", async () => {
   assert.equal(team.slots.filter((s) => s.alternate).length, 1);
   teams.close();
 });
+
+test("the Blocks builder can leave chapters out, and Split for me then spreads only the rest", async () => {
+  const doc = installFakeDom();
+  const { openBlocksBuilder } = await import("../shared/teams/builders.js");
+  const teams = connectTeams({ document: null, storage: storage(), Y });
+  openBlocksBuilder({ teams, seasons: [option] });
+  const dialog = doc.body.children.at(-1);
+  // Leave out Mark 5 to 16 with the "None of Mark" box, then check 1 to 4 again
+  button(dialog, "None").dispatch("click");
+  for (const c of [1, 2, 3, 4]) {
+    const box = dialog.find((el) => el.attrs["aria-label"] === `Mark ${c}`);
+    box.dispatch("change", { target: { checked: true } });
+  }
+  const count = dialog.find((el) => el.attrs.className === "pbe-builder-count" || el.className === "pbe-builder-count");
+  count.dispatch("change", { target: { value: "2" } });
+  button(dialog, "Split for me").dispatch("click");
+  button(dialog, "Save blocks").dispatch("click");
+  const blocks = blocksOf(teams.state, teams.state.seasons[0].id);
+  assert.equal(blocks.length, 2);
+  assert.deepEqual(blocks.flatMap((b) => b.ranges).map((r) => r.chapter), [1, 2, 3, 4]);
+  teams.close();
+});
