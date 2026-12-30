@@ -198,3 +198,12 @@ test("every event that has a place on the map has its coordinates with it", () =
     }
   }
 });
+
+test("every event can be placed by location, which Flash Cards uses to sort the posted dates", () => {
+  const data = JSON.parse(readFileSync(new URL("../data/competitions.json", import.meta.url), "utf8"));
+  for (const e of data.events) {
+    assert.ok(String(e.host || "").trim(), "an event has a host");
+    if (e.level === "area" || e.level === "conference") assert.ok(String(e.union || "").trim(), `${e.host} (${e.level}) names its union`);
+    if (e.level === "division") assert.ok(String(e.division || "").trim(), `${e.host} names its division`);
+  }
+});
