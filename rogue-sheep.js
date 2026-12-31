@@ -4,6 +4,8 @@
 // Injects its own styles and a toggle button into `footer.site-footer`,
 // and persists on/off via a cookie scoped to the whole pbefocus.com domain
 // so the setting follows the visitor across subdomains.
+// The sheep walk on the page, not on the glass: they live in a layer that scrolls with the document,
+// so when the page moves they move with it, and they stay put on the spot they were standing on.
 (function () {
   "use strict";
   if (window.__rogueSheepLoaded) return;
@@ -42,7 +44,7 @@
     ".rogue-sheep-toggle .rogue-sheep-toggle-status{font-size:.8em;display:none;}" +
     '.rogue-sheep-toggle[aria-pressed="false"] .rogue-sheep-toggle-status-off{display:inline;}' +
     '.rogue-sheep-toggle[aria-pressed="true"] .rogue-sheep-toggle-status-on{display:inline;}' +
-    ".rogue-sheep{position:fixed;font-size:32px;z-index:9999;pointer-events:none;transition:transform .1s ease;}" +
+    ".rogue-sheep{position:absolute;font-size:32px;z-index:9999;pointer-events:none;transition:transform .1s ease;}" +
     ".rogue-sheep.flipped{transform:scaleX(-1);}" +
     ".rogue-sheep.black-sheep{filter:brightness(.2) saturate(.5);}" +
     ".rogue-sheep.black-sheep.flipped{transform:scaleX(-1);filter:brightness(.2) saturate(.5);}" +
@@ -52,10 +54,11 @@
     "@keyframes sheep-jump{0%{transform:translateY(0);}50%{transform:translateY(-30px);}100%{transform:translateY(0);}}" +
     ".rogue-sheep.flipped.jumping{animation:sheep-jump-flipped .6s ease-out;}" +
     "@keyframes sheep-jump-flipped{0%{transform:scaleX(-1) translateY(0);}50%{transform:scaleX(-1) translateY(-30px);}100%{transform:scaleX(-1) translateY(0);}}" +
-    ".sheep-particle{position:fixed;font-size:16px;z-index:9998;pointer-events:none;animation:particle-rise 2s ease-out forwards;}" +
+    ".rogue-sheep-layer{position:absolute;left:0;top:0;width:100%;height:0;overflow:hidden;pointer-events:none;z-index:9996;}" +
+    ".sheep-particle{position:absolute;font-size:16px;z-index:9998;pointer-events:none;animation:particle-rise 2s ease-out forwards;}" +
     ".sheep-particle.falling{animation:particle-fall 1.5s ease-in forwards;}" +
     ".sheep-particle.eating{animation:particle-eat 1s ease-in-out forwards;font-size:20px;}" +
-    ".sheep-jump-obstacle{position:fixed;font-size:24px;z-index:9997;pointer-events:none;animation:obstacle-appear 5s ease-in-out forwards;}" +
+    ".sheep-jump-obstacle{position:absolute;font-size:24px;z-index:9997;pointer-events:none;animation:obstacle-appear 5s ease-in-out forwards;}" +
     "@keyframes particle-rise{0%{opacity:1;transform:translateY(0) scale(1);}100%{opacity:0;transform:translateY(-40px) scale(.6);}}" +
     "@keyframes particle-fall{0%{opacity:.8;transform:translateY(-30px);}100%{opacity:0;transform:translateY(10px);}}" +
     "@keyframes particle-eat{0%{opacity:1;transform:translateY(0) scale(1);}50%{opacity:1;transform:translateY(-5px) scale(.8);}100%{opacity:0;transform:translateY(5px) scale(.3);}}" +
@@ -173,6 +176,33 @@
     { name: "meetLlama", weight: 1 },
   ];
 
+  // The layer the sheep stand in. It covers the whole page (so what is on it scrolls with the page)
+  // and clips what is outside it, so a sheep walking in from the side never makes a scroll bar.
+  var layer = null;
+  var layerTimer = null;
+
+  function sizeLayer() {
+    if (!layer) return;
+    layer.style.height = "0px";
+    layer.style.height = Math.max(document.documentElement.scrollHeight, window.innerHeight) + "px";
+  }
+
+  function getLayer() {
+    if (layer && layer.isConnected) return layer;
+    layer = document.createElement("div");
+    layer.className = "rogue-sheep-layer";
+    layer.setAttribute("aria-hidden", "true");
+    document.documentElement.appendChild(layer);
+    sizeLayer();
+    if (!layerTimer) {
+      // The page can grow or shrink as it loads or changes, so keep the layer the page's size
+      layerTimer = setInterval(sizeLayer, 1000);
+      window.addEventListener("resize", sizeLayer);
+    }
+    return layer;
+  }
+
+  // x and y are places on the page (not on the screen)
   function createSheepParticle(x, y, emoji, type) {
     var particle = document.createElement("div");
     particle.className = "sheep-particle" + (type === "fall" ? " falling" : type === "eat" ? " eating" : "");
@@ -180,15 +210,16 @@
     particle.style.left = x + (Math.random() - 0.5) * 20 + "px";
     particle.style.top = y - 20 + "px";
     particle.setAttribute("aria-hidden", "true");
-    document.body.appendChild(particle);
+    getLayer().appendChild(particle);
     setTimeout(function () {
       particle.remove();
     }, type === "fall" ? 1500 : type === "eat" ? 1000 : 2000);
   }
 
   function performSheepAction(sheep, actionName, isBlackSheep, currentX, currentY) {
-    var x = currentX;
-    var y = currentY;
+    // The sheep stands still while it performs, so its spot on the page is fixed from here
+    var x = currentX + window.pageXOffset;
+    var y = currentY + window.pageYOffset;
 
     switch (actionName) {
       case "sing": {
@@ -225,7 +256,7 @@
         obstacle.style.left = x + (sheep.classList.contains("flipped") ? 40 : -40) + "px";
         obstacle.style.top = y + 10 + "px";
         obstacle.setAttribute("aria-hidden", "true");
-        document.body.appendChild(obstacle);
+        getLayer().appendChild(obstacle);
         setTimeout(function () {
           sheep.classList.add("jumping");
           setTimeout(function () {
@@ -1614,7 +1645,7 @@
     }
 
     sheep.setAttribute("aria-hidden", "true");
-    document.body.appendChild(sheep);
+    getLayer().appendChild(sheep);
 
     var viewWidth = window.visualViewport ? window.visualViewport.width : window.innerWidth;
     var viewHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
@@ -1643,8 +1674,12 @@
         break;
     }
 
-    sheep.style.left = x + "px";
-    sheep.style.top = y + "px";
+    // The sheep's moves are worked out on the screen, then drawn on the page at the spot the screen
+    // is showing. Scrolling carries the sheep with the page (see the step below).
+    var scrollLeft = window.pageXOffset;
+    var scrollTop = window.pageYOffset;
+    sheep.style.left = x + scrollLeft + "px";
+    sheep.style.top = y + scrollTop + "px";
 
     var screenDiagonal = Math.sqrt(viewWidth * viewWidth + viewHeight * viewHeight);
     var referenceDiagonal = 1500;
@@ -1746,8 +1781,29 @@
       isFirstBehaviorChange = false;
     }
 
+    var offScreenSince = null;
+    var hasBeenOnScreen = false;
+
     var moveInterval = setInterval(function () {
       var timeOnScreen = Date.now() - startTime;
+
+      // If the page has scrolled, the sheep (and where it is heading) stay on the same spot of the
+      // page, which is a different spot on the screen
+      var shiftX = window.pageXOffset - scrollLeft;
+      var shiftY = window.pageYOffset - scrollTop;
+      if (shiftX || shiftY) {
+        scrollLeft += shiftX;
+        scrollTop += shiftY;
+        currentX -= shiftX;
+        currentY -= shiftY;
+        lastX -= shiftX;
+        targetX -= shiftX;
+        targetY -= shiftY;
+        if (exitTarget) {
+          exitTarget.x -= shiftX;
+          exitTarget.y -= shiftY;
+        }
+      }
 
       if (isPaused) return;
 
@@ -1857,8 +1913,8 @@
       var wobbleX = (Math.random() - 0.5) * wobbleIntensity;
       var wobbleY = (Math.random() - 0.5) * wobbleIntensity;
 
-      sheep.style.left = currentX + wobbleX + "px";
-      sheep.style.top = currentY + wobbleY + "px";
+      sheep.style.left = currentX + scrollLeft + wobbleX + "px";
+      sheep.style.top = currentY + scrollTop + wobbleY + "px";
 
       if (currentX > lastX + 0.3) {
         sheep.classList.add("flipped");
@@ -1867,7 +1923,17 @@
       }
       lastX = currentX;
 
-      if (currentX < -60 || currentX > viewWidth + 60 || currentY < -60 || currentY > viewHeight + 60) {
+      // A sheep that leaves the screen on its own walk is gone for good; one that was only carried off
+      // by scrolling stays on its spot of the page for a while, in case the page is scrolled back
+      var offScreen = currentX < -60 || currentX > viewWidth + 60 || currentY < -60 || currentY > viewHeight + 60;
+      if (!offScreen) {
+        hasBeenOnScreen = true;
+        offScreenSince = null;
+      } else if (hasBeenOnScreen && offScreenSince === null) {
+        offScreenSince = Date.now();
+      }
+      var overstayed = timeOnScreen > exitPhaseStart + 60000;
+      if ((offScreen && hasBeenOnScreen && (currentBehavior === "exiting" || Date.now() - offScreenSince > 15000)) || overstayed) {
         clearInterval(moveInterval);
         sheep.remove();
         activeSheep = activeSheep.filter(function (s) {
